@@ -1,0 +1,34 @@
+# Optional containerized full-stack runner for OrbitalPay.
+#
+#   docker compose up
+#
+# The web container mounts this repository, installs dependencies inside a
+# named volume, and runs the Next.js dev server on http://localhost:3000.
+# web/.env.local must exist (copy web/.env.example or run `npm run deploy:testnet`).
+services:
+  web:
+    image: node:22-alpine
+    working_dir: /app
+    env_file:
+      - web/.env.local
+    environment:
+      NEXT_TELEMETRY_DISABLED: "1"
+      HOSTNAME: "0.0.0.0"
+      PORT: "3000"
+    command: sh -c "npm install --no-audit --no-fund && npm run dev"
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - orbitalpay_node_modules:/app/node_modules
+      - orbitalpay_next:/app/web/.next
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/anchor/info >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+volumes:
+  orbitalpay_node_modules:
+  orbitalpay_next:

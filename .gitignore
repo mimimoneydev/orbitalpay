@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js
+web/.next/
+web/out/
+web/.turbo/
+*.tsbuildinfo
+
+# Local runtime state (seeded demo data / agent runs)
+web/.data/
+
+# Secrets — disposable testnet keys are generated locally and never committed
+web/.env.local
+web/.env.*.local
+deployments/testnet.json
+.env
+.env.local
+
+# Soroban / Rust build output
+contracts/target/
+contracts/**/test_snapshots/
+target/
+
+# Logs / OS / editor
+*.log
+npm-debug.log*
+.DS_Store
+.idea/
+.vscode/
+*.swp
+

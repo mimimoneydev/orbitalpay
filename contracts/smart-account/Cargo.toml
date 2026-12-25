@@ -1,0 +1,24 @@
+[package]
+name = "smart-account"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "OrbitalPay WebAuthn passkey smart account with on-chain policy and oracle guardrails"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+policy-signer = { path = "../policy-signer" }
+price-guard = { path = "../price-guard" }
+p256 = { version = "0.13", features = ["ecdsa"] }
+base64 = "0.22"
+sha2 = "0.10"
+
+[features]
+testutils = ["soroban-sdk/testutils"]

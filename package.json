@@ -1,0 +1,33 @@
+{
+  "name": "orbitalpay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OrbitalPay \u2014 Passkey Smart-Account Treasury & Autonomous Remittance/Merchant Agent on Stellar",
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "dev": "npm --workspace web run dev",
+    "build": "npm --workspace web run build",
+    "start": "npm --workspace web run start",
+    "typecheck": "npm --workspace web run typecheck",
+    "test:contracts": "cd contracts && cargo test --workspace",
+    "build:contracts": "cd contracts && stellar contract build",
+    "deploy:testnet": "bash scripts/deploy-testnet.sh",
+    "seed": "tsx scripts/fund-and-seed.ts",
+    "verify:e2e": "tsx scripts/verify-e2e.ts",
+    "verify": "npm run test:contracts && npm run test:passkey && npm run verify:e2e",
+    "test:passkey": "tsx scripts/test-passkey.ts"
+  },
+  "dependencies": {
+    "@noble/curves": "^2.5.2",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "@x402/core": "^2.35.0",
+    "@x402/fetch": "^2.35.0",
+    "@x402/stellar": "^2.35.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

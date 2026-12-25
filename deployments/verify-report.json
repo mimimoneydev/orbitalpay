@@ -1,0 +1,151 @@
+{
+  "generatedAt": "2026-12-25T18:14:15.543Z",
+  "apiBase": "http://localhost:3000",
+  "network": "testnet",
+  "passed": 25,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "Anchor capability document",
+      "ok": true,
+      "detail": "UGX_MTN, UGX_AIRTEL, KES_MPESA, TZS_TIGO"
+    },
+    {
+      "name": "Soroban Testnet RPC reachable",
+      "ok": true,
+      "detail": "ledger #6439743 · nonce 5"
+    },
+    {
+      "name": "x402 v2 challenge returns 402",
+      "ok": true,
+      "detail": "HTTP 402 · exact/stellar:testnet · 99900000 stroops · asset CC3S2GAO…"
+    },
+    {
+      "name": "PAYMENT-REQUIRED header carries the x402 v2 offer",
+      "ok": true,
+      "detail": "x402Version=2 · amount=99900000"
+    },
+    {
+      "name": "x402 WWW-Authenticate header",
+      "ok": true,
+      "detail": "x402 realm=\"OrbitalPay\", invoice=\"9274f6e901cc888266f2c43cc5b76959f124ccb1afb9da540350068e61c891af\""
+    },
+    {
+      "name": "Happy path settled on-chain",
+      "ok": true,
+      "detail": "status=completed mode=onchain tx=221b3a82…7be203"
+    },
+    {
+      "name": "Happy path escrow receipt recorded",
+      "ok": true,
+      "detail": "escrow tx=5c7313a7…c88e0d"
+    },
+    {
+      "name": "Happy path MoMo payout completed",
+      "ok": true,
+      "detail": "MTN Mobile Money 79567 UGX @ 4300.9359164 · MOMO-C5A38AA313"
+    },
+    {
+      "name": "Happy path invoice paid + proof",
+      "ok": true,
+      "detail": "invoice 0xb7d5df07…"
+    },
+    {
+      "name": "Settled invoice still challenges without proof",
+      "ok": true,
+      "detail": "HTTP 402"
+    },
+    {
+      "name": "Guarded settlement receipt releases resource",
+      "ok": true,
+      "detail": "HTTP 200 · delivered=true"
+    },
+    {
+      "name": "Settlement receipt with wrong tx hash is rejected",
+      "ok": true,
+      "detail": "HTTP 402"
+    },
+    {
+      "name": "x402 payer key configured",
+      "ok": true,
+      "detail": "X402_PAYER_SECRET present"
+    },
+    {
+      "name": "Official x402 client paid the invoice (200 OK)",
+      "ok": true,
+      "detail": "HTTP 200 · tx=4790abdb…050c33 · payer=GB5X7ZMT…"
+    },
+    {
+      "name": "x402 settlement tx recorded on invoice",
+      "ok": true,
+      "detail": "invoice tx=4790abdb…050c33"
+    },
+    {
+      "name": "Settled x402 invoice still requires proof",
+      "ok": true,
+      "detail": "HTTP 402"
+    },
+    {
+      "name": "Malformed PAYMENT-SIGNATURE is rejected",
+      "ok": true,
+      "detail": "HTTP 402"
+    },
+    {
+      "name": "Policy block returns ExceedsTxCap (1005) on-chain",
+      "ok": true,
+      "detail": "status=blocked code=1005 tx=504fdd9a…2dffcd"
+    },
+    {
+      "name": "Policy block did not pay out",
+      "ok": true,
+      "detail": "invoice open · receipt step skipped"
+    },
+    {
+      "name": "Stale oracle returns ErrStaleOracle (2003) on-chain",
+      "ok": true,
+      "detail": "status=blocked code=2003 tx=a47bf8e9…a6a6d4"
+    },
+    {
+      "name": "Stale oracle did not pay out",
+      "ok": true,
+      "detail": "oracle + settlement steps blocked"
+    },
+    {
+      "name": "Oracle feeds restored",
+      "ok": true,
+      "detail": "EURC/UGX fresh · median 4599.7947978"
+    },
+    {
+      "name": "Nonce incremented by exactly 1 (guarded happy path)",
+      "ok": true,
+      "detail": "5 → 6"
+    },
+    {
+      "name": "Escrow receipts incremented by 2 (guarded + x402 lanes)",
+      "ok": true,
+      "detail": "11 → 13"
+    },
+    {
+      "name": "SmartAccount USDC debited by 18.50",
+      "ok": true,
+      "detail": "4941.50 → 4923.00 USDC"
+    }
+  ],
+  "transactions": {
+    "happyPayment": "221b3a82228a183217e66b9fec393c8b98154cdcdde648386f82f51be57be203",
+    "happyEscrowReceipt": "5c7313a77c5afb53ce3e8b64e01c5295891ff72c6ca0e0a9e6ad6c0f3dc88e0d",
+    "x402Payment": "4790abdb948502904ecbd4de9fa6f791f0d4895a00558272b78fd0065e050c33",
+    "policyBlocked": "504fdd9a14e4569a20b82279df2418874da8a4961622d26c60d9b85ca82dffcd",
+    "staleOracleBlocked": "a47bf8e9d12f8d882668c4da3650ad9bcb2321218ed886b54c672307eca6a6d4"
+  },
+  "before": {
+    "nonce": 5,
+    "escrowTotal": 11,
+    "usdc": 4941.5
+  },
+  "after": {
+    "nonce": 6,
+    "escrowTotal": 13,
+    "usdc": 4923
+  }
+}

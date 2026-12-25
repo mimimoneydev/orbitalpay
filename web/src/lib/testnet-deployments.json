@@ -1,0 +1,114 @@
+{
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "horizonUrl": "https://horizon-testnet.stellar.org",
+  "deployedAt": "2026-12-22T17:19:56.566Z",
+  "note": "Stellar Testnet deployment for the hackathon demo. Secrets are disposable testnet keys \u2014 never reuse in production.",
+  "contracts": {
+    "smartAccount": "CA54BNVV37LM2WNNRUSSEJ2KC5H43CAMBZM6V357ZU4RIXOO7MSIBNMB",
+    "policySigner": "CDTZJ5J7WLUUUUN4OGMZGNX5IT5G5JK7VNQ7W5WMRPULW5OXLAENVC42",
+    "priceGuard": "CAY7FKRG4GZ42IB6IJ7BUHBEZU72VPGG5MDMWOWCD5IV45ZBH4ZJXRXA",
+    "x402Escrow": "CDPJ4Q6HE3IZDHQNQLJRU7NI7P4DO4YMKNY6JE4CIFACRWBY5REFMU7E"
+  },
+  "tokens": {
+    "USDC": {
+      "contractId": "CC3S2GAOIS5RXUNDKMUJNRBNLKWMOFWCO7XNSWMSASOP7TWSQL4264HR",
+      "asset": "USDC:GCVDL5RFFLHWQGVEHYSJEHCBDZIIJMKVVDNURCD72A26CMZFECEWBG2S",
+      "issuer": "GCVDL5RFFLHWQGVEHYSJEHCBDZIIJMKVVDNURCD72A26CMZFECEWBG2S",
+      "code": "USDC",
+      "decimals": 7
+    },
+    "EURC": {
+      "contractId": "CBRS22GLITRORZZ3GBPMBTOIBBKMI4NMPO75HOPW5M6MK2RRGJMUYMBZ",
+      "asset": "EURC:GCVDL5RFFLHWQGVEHYSJEHCBDZIIJMKVVDNURCD72A26CMZFECEWBG2S",
+      "issuer": "GCVDL5RFFLHWQGVEHYSJEHCBDZIIJMKVVDNURCD72A26CMZFECEWBG2S",
+      "code": "EURC",
+      "decimals": 7
+    }
+  },
+  "accounts": {
+    "owner": {
+      "publicKey": "GCVDL5RFFLHWQGVEHYSJEHCBDZIIJMKVVDNURCD72A26CMZFECEWBG2S",
+      "role": "SmartAccount owner / oracle relayer / token issuer"
+    },
+    "merchant": {
+      "publicKey": "GDYEDDTCKF3KQ27JD6Y6JTMC436OGIVDIYXVARXTUY43DBOPREXAFEHN",
+      "role": "Kampala Cloud Compute merchant"
+    },
+    "supplier": {
+      "publicKey": "GDSEWUENEDA5M52N6TBQOF4YWRXZBAH7OMIPI6ZIU3G6OVTU3IY375YN",
+      "role": "Nairobi Logistics API merchant"
+    },
+    "deployer": {
+      "publicKey": "GDC6S3UVKWJ7EM4GHRGMBLPHONLVQ5MKMFFINBW7ENBUVCCUVUYAYCIW",
+      "role": "Contract deployer"
+    }
+  },
+  "passkey": {
+    "demo": {
+      "publicKeyHex": "04292a8e67c78037ebbd047a9e8164230e2864e1e254a1e573411a5e2d24863b4b778a0c486fffad84516548a808467b4da5c811dcf51b86c72be8b459f4467723",
+      "label": "OrbitalPay Agent Passkey",
+      "credentialId": "orbitalpay-demo-agent-passkey"
+    }
+  },
+  "policy": {
+    "maxTxAmount": "50",
+    "dailyLimit": "200",
+    "maxDeviationBps": 200,
+    "maxStalenessSecs": 3600
+  },
+  "merchants": [
+    {
+      "id": "kampala-cloud",
+      "name": "Kampala Cloud Compute",
+      "address": "GDYEDDTCKF3KQ27JD6Y6JTMC436OGIVDIYXVARXTUY43DBOPREXAFEHN",
+      "category": "Cloud infrastructure",
+      "corridor": "UGX_MTN",
+      "allowlisted": true
+    },
+    {
+      "id": "nairobi-logistics",
+      "name": "Nairobi Logistics API",
+      "address": "GDSEWUENEDA5M52N6TBQOF4YWRXZBAH7OMIPI6ZIU3G6OVTU3IY375YN",
+      "category": "Logistics & customs",
+      "corridor": "KES_MPESA",
+      "allowlisted": true
+    }
+  ],
+  "feeds": {
+    "USDC_USD": {
+      "reflector": "10000000",
+      "redstone": "10000000"
+    },
+    "EURC_USD": {
+      "reflector": "10840000",
+      "redstone": "10850000"
+    },
+    "USD_UGX": {
+      "reflector": "36840000000",
+      "redstone": "36860000000"
+    },
+    "USD_KES": {
+      "reflector": "1294000000",
+      "redstone": "1296000000"
+    },
+    "USD_TZS": {
+      "reflector": "26450000000",
+      "redstone": "26550000000"
+    },
+    "EURC_UGX": {
+      "reflector": "39930000000",
+      "redstone": "39960000000"
+    }
+  },
+  "x402": {
+    "scheme": "exact",
+    "network": "stellar:testnet",
+    "protocolVersion": 2,
+    "facilitator": "self-hosted @x402/stellar exact scheme (Stellar Testnet)",
+    "facilitatorAddress": "GDC6S3UVKWJ7EM4GHRGMBLPHONLVQ5MKMFFINBW7ENBUVCCUVUYAYCIW",
+    "payerAddress": "GB5X7ZMTWOWV6U36TJLFJQBHTCTNG262W2B7CZRI7M2B3UU36SPLXEQ6",
+    "note": "Facilitator sponsors fees and submits the payer-signed Soroban transfer. The facilitator key never controls payer funds."
+  }
+}
