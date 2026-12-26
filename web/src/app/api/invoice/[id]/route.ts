@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { publicOrigin, shareQuery } from '@/lib/public-url';
 import { DEPLOYMENTS, X402_NETWORK } from '@/lib/deployments';
 import { readState } from '@/lib/store';
 import { buildRequirement } from '@/lib/x402';
@@ -53,7 +54,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   if (!invoice) {
     return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
   }
-  const origin = new URL(request.url).origin;
+  const origin = publicOrigin(request);
   const requirement = buildRequirement(invoice);
   return NextResponse.json(
     {
@@ -62,8 +63,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         version: 2,
         network: X402_NETWORK,
         scheme: 'exact',
-        challengeUrl: `${origin}/api/x402/invoice?id=${invoice.id}`,
-        payUrl: `${origin}/pay/${invoice.id}`,
+        challengeUrl: `${origin}/api/x402/invoice?id=${invoice.id}${shareQuery('&')}`,
+        payUrl: `${origin}/pay/${invoice.id}${shareQuery()}`,
         requirement,
         asset: DEPLOYMENTS.tokens[invoice.currency],
         facilitator: 'self-hosted @x402/stellar exact scheme (Stellar Testnet)',

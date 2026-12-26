@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { publicOrigin, shareQuery } from '@/lib/public-url';
 import { disburseAnchor } from '@/lib/anchor';
 import { isChainEnabled, recordSettlementOnChain } from '@/lib/chain';
 import { DEPLOYMENTS, X402_NETWORK } from '@/lib/deployments';
@@ -31,22 +32,8 @@ function paidResource(invoiceId: string) {
   };
 }
 
-function originOf(request: Request): string {
-  // Behind a reverse proxy (published demo) the public host arrives in
-  // x-forwarded-host; locally it is the Host header. Prefer those over
-  // request.url so challengeUrl / payUrl always point at the public origin.
-  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
-  const host = forwardedHost || request.headers.get('host')?.trim();
-  if (host) {
-    const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
-    const proto = forwardedProto || (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ? 'http' : 'https');
-    return `${proto}://${host}`;
-  }
-  return new URL(request.url).origin;
-}
-
 function challengeUrlFor(request: Request, invoiceId: string): string {
-  return `${originOf(request)}/api/x402/invoice?id=${invoiceId}`;
+  return `${publicOrigin(request)}/api/x402/invoice?id=${invoiceId}${shareQuery('&')}`;
 }
 
 function paidResponse(invoice: Invoice, proof: unknown, extraHeaders: Record<string, string> = {}) {
@@ -376,14 +363,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: stateError || 'Unable to create invoice' }, { status: 400 });
   }
 
-  const origin = originOf(request);
-  const challengeUrl = `${origin}/api/x402/invoice?id=${created.invoice.id}`;
+  const origin = publicOrigin(request);
+  const challengeUrl = `${origin}/api/x402/invoice?id=${created.invoice.id}${shareQuery('&')}`;
   return NextResponse.json(
     {
       invoice: created.invoice,
       paymentRequirements: created.requirement,
       challengeUrl,
-      payUrl: `${origin}/pay/${created.invoice.id}`,
+      payUrl: `${origin}/pay/${created.invoice.id}${shareQuery()}`,
       curl: `curl -i "${challengeUrl}"`,
       x402: {
         x402Version: 2,

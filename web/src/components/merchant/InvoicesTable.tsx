@@ -44,7 +44,8 @@ export function InvoicesTable({ limit = 12 }: { limit?: number }) {
   };
 
   const copyPayLink = async (invoice: Invoice) => {
-    const url = `${window.location.origin}/pay/${invoice.id}`;
+    const shareCode = process.env.NEXT_PUBLIC_SHARE_CODE;
+    const url = `${window.location.origin}/pay/${invoice.id}${shareCode ? `?sharecode=${encodeURIComponent(shareCode)}` : ''}`;
     try {
       await navigator.clipboard.writeText(url);
       toast.success('Checkout link copied', { description: url });

@@ -107,7 +107,8 @@ export function CreateX402Invoice() {
 
   const copyPayLink = async () => {
     if (!created) return;
-    const url = created.payUrl || `${window.location.origin}/pay/${created.invoice.id}`;
+    const shareCode = process.env.NEXT_PUBLIC_SHARE_CODE;
+    const url = created.payUrl || `${window.location.origin}/pay/${created.invoice.id}${shareCode ? `?sharecode=${encodeURIComponent(shareCode)}` : ''}`;
     try {
       await navigator.clipboard.writeText(url);
       toast.success('Checkout link copied', { description: url });
