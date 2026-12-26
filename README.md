@@ -4,6 +4,8 @@
 
 OrbitalPay gives an autonomous agent a **passkey-controlled Stellar treasury** with on-chain spend caps, an allowlisted merchant set and a dual-oracle FX guard. The agent pays **real x402 v2 invoices** on Soroban; the merchant gets a local-currency payout through a **SEP-24/31 simulator** today, with a licensed anchor as the production integration.
 
+**Live demo (on-chain mode, Stellar Testnet, disposable keys):** <https://wbapp-xu0ljgke6nwopfyexsj1mf.app.workbuddy.cc/?sharecode=GMQ5BHRG7U> · **Code:** <https://github.com/mimimoneydev/orbitalpay>
+
 Built for **Stellar Hacks: Full Orbit** (Dec 14–29, 2026).
 
 - **The passkey — not a server key — authorizes money.** `execute_payment`, `withdraw`, `add_passkey`, `remove_passkey` and `set_guardians` all require a WebAuthn P-256 assertion bound to a single-use nonce. The server-held owner key is a relayer that pays fees; it cannot move funds or change the account on its own.
