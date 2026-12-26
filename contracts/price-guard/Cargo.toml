@@ -11,9 +11,12 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 soroban-sdk = { workspace = true }
+orbital-auth = { path = "../orbital-auth" }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
+orbital-auth = { path = "../orbital-auth", features = ["testutils"] }
+p256 = { version = "0.13", features = ["ecdsa"] }
 
 [features]
 testutils = ["soroban-sdk/testutils"]

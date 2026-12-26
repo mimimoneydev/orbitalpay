@@ -38,9 +38,15 @@
 #[cfg(test)]
 extern crate std;
 
+pub use orbital_auth::PasskeySignature;
+use orbital_auth::{verify_webauthn as verify_passkey, AuthError};
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, token, xdr::ToXdr, Address,
-    Bytes, BytesN, Env, IntoVal, InvokeError, Symbol, Val, Vec,
+    auth::{Context, CustomAccountInterface},
+    contract, contracterror, contractevent, contractimpl, contracttype,
+    crypto::Hash,
+    token,
+    xdr::ToXdr,
+    Address, Bytes, BytesN, Env, IntoVal, InvokeError, Symbol, TryFromVal, Val, Vec,
 };
 
 /// Domain separator included in every payment digest.
@@ -74,13 +80,17 @@ pub enum SmartAccountError {
     InvoiceAlreadyPaid = 10,
     InsufficientBalance = 11,
     InvalidGuardian = 12,
+    UnsupportedAuthContext = 13,
+    OracleRejected = 14,
+    PolicyRejected = 15,
 }
 
-/// A standard WebAuthn assertion plus the raw 64-byte `r || s` P-256 signature
-/// expected by Soroban's native secp256r1 verifier.
+/// Signature payload for the custom-account `__check_auth` hook: the passkey
+/// that signed, plus the standard WebAuthn assertion over the Soroban auth digest.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct PasskeySignature {
+pub struct AccountAuthSignature {
+    pub passkey: BytesN<65>,
     pub authenticator_data: Bytes,
     pub client_data_json: Bytes,
     pub signature: BytesN<64>,
@@ -123,6 +133,9 @@ enum DataKey {
     Passkey(BytesN<65>),
     PasskeyCount,
     ProcessedInvoice(BytesN<32>),
+    /// Token contract (USDC/EURC SAC) → FX pair verified by PriceGuard for
+    /// custom-account `transfer` authorizations (x402 exact payments).
+    TokenPair(Address),
 }
 
 #[contractevent(topics = ["PaymentExecuted"])]
@@ -209,8 +222,18 @@ impl SmartAccount {
         passkey_pubkey: BytesN<65>,
         policy_signer: Address,
         price_guard: Address,
+        usdc_token: Address,
+        eurc_token: Address,
     ) -> Result<(), SmartAccountError> {
         env.storage().instance().set(&DataKey::Owner, &owner);
+        env.storage().persistent().set(
+            &DataKey::TokenPair(usdc_token),
+            &Symbol::new(&env, "USDC_USD"),
+        );
+        env.storage().persistent().set(
+            &DataKey::TokenPair(eurc_token),
+            &Symbol::new(&env, "EURC_USD"),
+        );
         env.storage()
             .instance()
             .set(&DataKey::PolicySigner, &policy_signer);
@@ -748,6 +771,27 @@ impl SmartAccount {
         }
     }
 
+    /// Cross-contract call to `PriceGuard.get_verified_rate(pair)`.
+    /// Returns the verified median or the raw OracleError code.
+    fn invoke_get_verified_rate(
+        env: &Env,
+        price_guard: &Address,
+        fx_pair: &Symbol,
+    ) -> Result<i128, u32> {
+        let mut args: Vec<Val> = Vec::new(env);
+        args.push_back(fx_pair.clone().into_val(env));
+        match env.try_invoke_contract::<i128, soroban_sdk::Error>(
+            price_guard,
+            &Symbol::new(env, "get_verified_rate"),
+            args,
+        ) {
+            Ok(Ok(rate)) => Ok(rate),
+            Ok(Err(_)) => Err(999),
+            Err(Ok(host_error)) => Err(Self::contract_error_code(host_error)),
+            Err(Err(_)) => Err(999),
+        }
+    }
+
     /// Cross-contract call to `PolicySigner.validate_and_record(merchant, amount)`.
     fn invoke_validate_and_record(
         env: &Env,
@@ -783,46 +827,11 @@ impl SmartAccount {
         digest: &BytesN<32>,
         assertion: &PasskeySignature,
     ) -> Result<(), SmartAccountError> {
-        let auth_len = assertion.authenticator_data.len();
-        if !(37..=1024).contains(&auth_len) || assertion.client_data_json.len() > 2048 {
-            return Err(SmartAccountError::InvalidSignature);
+        match verify_passkey(env, passkey, digest, assertion) {
+            Ok(()) => Ok(()),
+            Err(AuthError::InvalidSignature) => Err(SmartAccountError::InvalidSignature),
+            Err(AuthError::InvalidChallenge) => Err(SmartAccountError::InvalidChallenge),
         }
-
-        // The WebAuthn challenge must equal base64url(digest). This binds the
-        // assertion to this exact payment intent and account nonce. We build
-        // the needle in fixed stack buffers to avoid a guest allocator.
-        let mut challenge_buf = [0u8; 48];
-        let challenge_len = b64url_encode(&digest.to_array(), &mut challenge_buf);
-        const PREFIX: &[u8] = b"\"challenge\":\"";
-        let mut needle = [0u8; 64];
-        let mut n = 0usize;
-        while n < PREFIX.len() {
-            needle[n] = PREFIX[n];
-            n += 1;
-        }
-        let mut c = 0usize;
-        while c < challenge_len {
-            needle[n] = challenge_buf[c];
-            n += 1;
-            c += 1;
-        }
-        needle[n] = b'"';
-        n += 1;
-
-        if !contains(&assertion.client_data_json, &needle[..n]) {
-            return Err(SmartAccountError::InvalidChallenge);
-        }
-
-        // WebAuthn signs authenticatorData || SHA256(clientDataJSON).
-        let client_hash = env.crypto().sha256(&assertion.client_data_json);
-        let mut signed = assertion.authenticator_data.clone();
-        let client_hash_bytes: Bytes = client_hash.to_bytes().into();
-        signed.append(&client_hash_bytes);
-        let message_hash = env.crypto().sha256(&signed);
-
-        env.crypto()
-            .secp256r1_verify(passkey, &message_hash, &assertion.signature);
-        Ok(())
     }
 
     fn block(
@@ -873,55 +882,88 @@ impl SmartAccount {
     }
 }
 
-/// Base64url (RFC 4648 §5) without padding, written into `out`.
-/// Returns the number of bytes written. `out` must be at least
-/// `(input.len() * 4 + 2) / 3` bytes long.
-fn b64url_encode(input: &[u8], out: &mut [u8]) -> usize {
-    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    let mut written = 0usize;
-    let mut i = 0usize;
-    while i + 3 <= input.len() {
-        let n = ((input[i] as u32) << 16) | ((input[i + 1] as u32) << 8) | input[i + 2] as u32;
-        out[written] = TABLE[((n >> 18) & 0x3f) as usize];
-        out[written + 1] = TABLE[((n >> 12) & 0x3f) as usize];
-        out[written + 2] = TABLE[((n >> 6) & 0x3f) as usize];
-        out[written + 3] = TABLE[(n & 0x3f) as usize];
-        written += 4;
-        i += 3;
-    }
-    let rem = input.len() - i;
-    if rem == 1 {
-        let n = (input[i] as u32) << 16;
-        out[written] = TABLE[((n >> 18) & 0x3f) as usize];
-        out[written + 1] = TABLE[((n >> 12) & 0x3f) as usize];
-        written += 2;
-    } else if rem == 2 {
-        let n = ((input[i] as u32) << 16) | ((input[i + 1] as u32) << 8);
-        out[written] = TABLE[((n >> 18) & 0x3f) as usize];
-        out[written + 1] = TABLE[((n >> 12) & 0x3f) as usize];
-        out[written + 2] = TABLE[((n >> 6) & 0x3f) as usize];
-        written += 3;
-    }
-    written
-}
+/// Custom-account authorization (`__check_auth`).
+///
+/// The SmartAccount address can itself be used as a payer/authorizer (e.g. an
+/// x402 exact-scheme `transfer` from the account to a merchant). The host calls
+/// this hook with the Soroban auth digest and every invocation being authorized.
+/// It verifies a WebAuthn assertion from a registered passkey over the auth
+/// digest and enforces both guardrails on each token `transfer` context:
+///
+/// * the token contract must be a registered stablecoin (USDC/EURC SAC);
+/// * `from` must be this account and `amount` positive;
+/// * PriceGuard must verify the stablecoin feed (freshness + source divergence);
+/// * PolicySigner must accept the spend (per-tx cap, daily limit, allowlist).
+///
+/// Any other invocation type is rejected. This is what lets a standard x402
+/// client settle a payment directly from the passkey account.
+#[contractimpl]
+impl CustomAccountInterface for SmartAccount {
+    type Signature = AccountAuthSignature;
+    type Error = SmartAccountError;
 
-fn contains(haystack: &Bytes, needle: &[u8]) -> bool {
-    let hlen = haystack.len() as usize;
-    if needle.is_empty() || needle.len() > hlen {
-        return false;
-    }
-    let mut i = 0usize;
-    while i + needle.len() <= hlen {
-        let mut j = 0usize;
-        while j < needle.len() && haystack.get_unchecked((i + j) as u32) == needle[j] {
-            j += 1;
+    fn __check_auth(
+        env: Env,
+        signature_payload: Hash<32>,
+        signatures: AccountAuthSignature,
+        auth_contexts: Vec<Context>,
+    ) -> Result<(), SmartAccountError> {
+        if !Self::is_passkey(env.clone(), signatures.passkey.clone()) {
+            return Err(SmartAccountError::PasskeyNotRegistered);
         }
-        if j == needle.len() {
-            return true;
+        let digest: BytesN<32> = signature_payload.to_bytes();
+        let assertion = PasskeySignature {
+            authenticator_data: signatures.authenticator_data,
+            client_data_json: signatures.client_data_json,
+            signature: signatures.signature,
+        };
+        Self::verify_webauthn(&env, &signatures.passkey, &digest, &assertion)?;
+
+        if auth_contexts.is_empty() {
+            return Err(SmartAccountError::UnsupportedAuthContext);
         }
-        i += 1;
+        let price_guard: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::PriceGuard)
+            .ok_or(SmartAccountError::NotInitialized)?;
+        let policy_signer: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::PolicySigner)
+            .ok_or(SmartAccountError::NotInitialized)?;
+        let me = env.current_contract_address();
+
+        for context in auth_contexts.iter() {
+            match context {
+                Context::Contract(call) => {
+                    if call.fn_name != Symbol::new(&env, "transfer") || call.args.len() != 3 {
+                        return Err(SmartAccountError::UnsupportedAuthContext);
+                    }
+                    let from = Address::try_from_val(&env, &call.args.get_unchecked(0))
+                        .map_err(|_| SmartAccountError::UnsupportedAuthContext)?;
+                    let to = Address::try_from_val(&env, &call.args.get_unchecked(1))
+                        .map_err(|_| SmartAccountError::UnsupportedAuthContext)?;
+                    let amount = i128::try_from_val(&env, &call.args.get_unchecked(2))
+                        .map_err(|_| SmartAccountError::UnsupportedAuthContext)?;
+                    if from != me || amount <= 0 {
+                        return Err(SmartAccountError::UnsupportedAuthContext);
+                    }
+                    let pair: Symbol = env
+                        .storage()
+                        .persistent()
+                        .get(&DataKey::TokenPair(call.contract.clone()))
+                        .ok_or(SmartAccountError::UnsupportedAuthContext)?;
+                    Self::invoke_get_verified_rate(&env, &price_guard, &pair)
+                        .map_err(|_| SmartAccountError::OracleRejected)?;
+                    Self::invoke_validate_and_record(&env, &policy_signer, &to, amount)
+                        .map_err(|_| SmartAccountError::PolicyRejected)?;
+                }
+                _ => return Err(SmartAccountError::UnsupportedAuthContext),
+            }
+        }
+        Ok(())
     }
-    false
 }
 
 #[cfg(test)]
@@ -961,30 +1003,68 @@ mod test {
         let merchant = Address::generate(env);
         let oracle_admin = Address::generate(env);
 
-        let policy_id = env.register(PolicySigner, (&owner, MAX_TX, DAILY));
-        let policy = PolicySignerClient::new(env, &policy_id);
-        policy.set_merchant(&owner, &merchant, &true);
-
-        let oracle_id = env.register(PriceGuard, (&oracle_admin, 3_600u64, 150u32));
-        let oracle = PriceGuardClient::new(env, &oracle_id);
-        oracle.update_feeds(
-            &oracle_admin,
-            &symbol_short!("USD_UGX"),
-            &36_840_000_000i128,
-            &36_860_000_000i128,
-            &START_TS,
-        );
-
         let signing_key = SigningKey::from_slice(&[7u8; 32]).unwrap();
         let passkey = pubkey_bytes(env, &signing_key);
 
-        let account_id = env.register(SmartAccount, (&owner, &passkey, &policy_id, &oracle_id));
-        let account = SmartAccountClient::new(env, &account_id);
+        // PolicySigner and PriceGuard require the admin passkey to sign config
+        // changes; the relayer owner/admin only co-signs the transaction.
+        let policy_id = env.register(PolicySigner, (&owner, &passkey, MAX_TX, DAILY));
+        let policy = PolicySignerClient::new(env, &policy_id);
+        let merchant_digest = policy.merchant_digest(&merchant, &true);
+        let merchant_sig = sign_digest(env, &signing_key, merchant_digest);
+        policy.set_merchant(&owner, &merchant, &true, &passkey, &merchant_sig);
 
-        // Mint a Stellar asset contract and fund the smart account.
+        let oracle_id = env.register(PriceGuard, (&oracle_admin, &passkey, 3_600u64, 150u32));
+        let oracle = PriceGuardClient::new(env, &oracle_id);
+        let pair = symbol_short!("USD_UGX");
+        let feed_digest =
+            oracle.feed_digest(&pair, &36_840_000_000i128, &36_860_000_000i128, &START_TS);
+        let feed_sig = sign_digest(env, &signing_key, feed_digest);
+        oracle.update_feeds(
+            &oracle_admin,
+            &pair,
+            &36_840_000_000i128,
+            &36_860_000_000i128,
+            &START_TS,
+            &passkey,
+            &feed_sig,
+        );
+        // Stablecoin feed used by custom-account (x402) transfer authorization.
+        let usdc_pair = symbol_short!("USDC_USD");
+        let usdc_digest =
+            oracle.feed_digest(&usdc_pair, &10_000_000i128, &10_000_000i128, &START_TS);
+        let usdc_sig = sign_digest(env, &signing_key, usdc_digest);
+        oracle.update_feeds(
+            &oracle_admin,
+            &usdc_pair,
+            &10_000_000i128,
+            &10_000_000i128,
+            &START_TS,
+            &passkey,
+            &usdc_sig,
+        );
+
+        // Token contracts must exist before SmartAccount registers their FX pairs.
         let token_admin = Address::generate(env);
         let sac = env.register_stellar_asset_contract_v2(token_admin.clone());
         let token = sac.address();
+        let eurc_sac = env.register_stellar_asset_contract_v2(token_admin.clone());
+        let eurc_token = eurc_sac.address();
+
+        let account_id = env.register(
+            SmartAccount,
+            (
+                &owner,
+                &passkey,
+                &policy_id,
+                &oracle_id,
+                &token,
+                &eurc_token,
+            ),
+        );
+        let account = SmartAccountClient::new(env, &account_id);
+
+        // Mint a Stellar asset contract and fund the smart account.
         let asset_client = soroban_sdk::token::StellarAssetClient::new(env, &token);
         asset_client.mint(&owner, &(1_000 * USDC));
         account.deposit(&owner, &token, &(1_000 * USDC));
@@ -1015,10 +1095,10 @@ mod test {
         BytesN::from_array(env, &bytes)
     }
 
-    /// Signs an arbitrary 32-byte digest with the harness passkey, producing a
-    /// real WebAuthn assertion (rpIdHash || flags || signCount, clientDataJSON
-    /// with challenge = base64url(digest), ES256 low-S signature).
-    fn sign_assertion(env: &Env, h: &Harness<'_>, digest: BytesN<32>) -> PasskeySignature {
+    /// Signs an arbitrary 32-byte digest with a P-256 key, producing a real
+    /// WebAuthn assertion (rpIdHash || flags || signCount, clientDataJSON with
+    /// challenge = base64url(digest), ES256 low-S signature).
+    fn sign_digest(env: &Env, signing_key: &SigningKey, digest: BytesN<32>) -> PasskeySignature {
         let digest_arr = digest.to_array();
         let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(digest_arr);
         let client_data = std::format!(
@@ -1036,7 +1116,7 @@ mod test {
         let msg_hash = Sha256::digest(&signed);
 
         // Sign the 32-byte digest directly (prehash), matching WebAuthn ES256.
-        let signature: Signature = h.signing_key.sign_prehash(&msg_hash).unwrap();
+        let signature: Signature = signing_key.sign_prehash(&msg_hash).unwrap();
         // Soroban's secp256r1 verifier requires low-S ECDSA signatures.
         let signature = signature.normalize_s().unwrap_or(signature);
         let mut sig_bytes = [0u8; 64];
@@ -1047,6 +1127,10 @@ mod test {
             client_data_json: Bytes::from_slice(env, client_data.as_bytes()),
             signature: BytesN::from_array(env, &sig_bytes),
         }
+    }
+
+    fn sign_assertion(env: &Env, h: &Harness<'_>, digest: BytesN<32>) -> PasskeySignature {
+        sign_digest(env, &h.signing_key, digest)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1455,8 +1539,8 @@ mod test {
         );
 
         // Guardian updates require a passkey assertion too.
-        let policy_id = env.register(PolicySigner, (&h.owner, MAX_TX, DAILY));
-        let oracle_id = env.register(PriceGuard, (&h.owner, 3_600u64, 150u32));
+        let policy_id = env.register(PolicySigner, (&h.owner, &h.passkey, MAX_TX, DAILY));
+        let oracle_id = env.register(PriceGuard, (&h.owner, &h.passkey, 3_600u64, 150u32));
         let forged_digest = h.account.guardians_digest(&policy_id, &oracle_id);
         let forged_sig = sign_assertion(&env, &h, forged_digest);
         // Wrong passkey address (unregistered) cannot update guardians.
@@ -1474,12 +1558,122 @@ mod test {
     }
 
     #[test]
+    fn custom_account_auth_enforces_guards_on_token_transfers() {
+        use soroban_sdk::auth::ContractContext;
+        use soroban_sdk::vec;
+
+        let env = Env::default();
+        let h = setup(&env);
+        let account_id = h.account.address.clone();
+
+        let payload = env
+            .crypto()
+            .sha256(&Bytes::from_slice(&env, b"custom-account-auth-test"));
+        let sig = sign_assertion(&env, &h, payload.to_bytes());
+        let auth_sig = AccountAuthSignature {
+            passkey: h.passkey.clone(),
+            authenticator_data: sig.authenticator_data,
+            client_data_json: sig.client_data_json,
+            signature: sig.signature,
+        };
+
+        // A token.transfer(account -> allowlisted merchant, 10 USDC) is authorized
+        // and recorded against the daily policy.
+        let amount = 10 * USDC;
+        let context = Context::Contract(ContractContext {
+            contract: h.token.clone(),
+            fn_name: symbol_short!("transfer"),
+            args: vec![
+                &env,
+                account_id.to_val(),
+                h.merchant.to_val(),
+                amount.into_val(&env),
+            ],
+        });
+        let result = env.as_contract(&account_id, || {
+            <SmartAccount as CustomAccountInterface>::__check_auth(
+                env.clone(),
+                payload.clone(),
+                auth_sig.clone(),
+                vec![&env, context],
+            )
+        });
+        assert_eq!(result, Ok(()));
+        assert_eq!(h.policy.get_policy().spent_today, amount);
+
+        // Over the per-tx cap (120 USDC > 50) is rejected by PolicySigner.
+        let big = 120 * USDC;
+        let big_context = Context::Contract(ContractContext {
+            contract: h.token.clone(),
+            fn_name: symbol_short!("transfer"),
+            args: vec![
+                &env,
+                account_id.to_val(),
+                h.merchant.to_val(),
+                big.into_val(&env),
+            ],
+        });
+        let rejected = env.as_contract(&account_id, || {
+            <SmartAccount as CustomAccountInterface>::__check_auth(
+                env.clone(),
+                payload.clone(),
+                auth_sig.clone(),
+                vec![&env, big_context],
+            )
+        });
+        assert_eq!(rejected, Err(SmartAccountError::PolicyRejected));
+
+        // Non-transfer invocations (e.g. token.approve) are not authorized.
+        let approve_context = Context::Contract(ContractContext {
+            contract: h.token.clone(),
+            fn_name: symbol_short!("approve"),
+            args: vec![
+                &env,
+                account_id.to_val(),
+                h.merchant.to_val(),
+                amount.into_val(&env),
+            ],
+        });
+        let rejected = env.as_contract(&account_id, || {
+            <SmartAccount as CustomAccountInterface>::__check_auth(
+                env.clone(),
+                payload.clone(),
+                auth_sig.clone(),
+                vec![&env, approve_context],
+            )
+        });
+        assert_eq!(rejected, Err(SmartAccountError::UnsupportedAuthContext));
+
+        // A transfer to a non-allowlisted address is rejected.
+        let rogue = Address::generate(&env);
+        let rogue_context = Context::Contract(ContractContext {
+            contract: h.token.clone(),
+            fn_name: symbol_short!("transfer"),
+            args: vec![
+                &env,
+                account_id.to_val(),
+                rogue.to_val(),
+                amount.into_val(&env),
+            ],
+        });
+        let rejected = env.as_contract(&account_id, || {
+            <SmartAccount as CustomAccountInterface>::__check_auth(
+                env.clone(),
+                payload.clone(),
+                auth_sig.clone(),
+                vec![&env, rogue_context],
+            )
+        });
+        assert_eq!(rejected, Err(SmartAccountError::PolicyRejected));
+    }
+
+    #[test]
     fn b64url_matches_rfc_vectors() {
         // RFC 4648 test vectors, without padding.
         let mut buf = [0u8; 48];
         let check = |input: &[u8], expected: &[u8]| {
             let mut b = [0u8; 48];
-            let n = b64url_encode(input, &mut b);
+            let n = orbital_auth::b64url_encode(input, &mut b);
             assert_eq!(&b[..n], expected);
         };
         check(b"", b"");
@@ -1488,7 +1682,7 @@ mod test {
         check(b"foo", b"Zm9v");
         check(b"foobar", b"Zm9vYmFy");
         let bytes: [u8; 32] = core::array::from_fn(|i| i as u8);
-        let n = b64url_encode(&bytes, &mut buf);
+        let n = orbital_auth::b64url_encode(&bytes, &mut buf);
         assert_eq!(n, 43);
         assert!(buf[..n]
             .iter()

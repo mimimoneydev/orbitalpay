@@ -1,5 +1,6 @@
 import { createEd25519Signer } from '@x402/stellar';
 import { ExactStellarScheme } from '@x402/stellar/exact/facilitator';
+import { Address, xdr } from '@stellar/stellar-sdk';
 import { decodePaymentSignatureHeader, encodePaymentResponseHeader } from '@x402/core/http';
 import type { PaymentPayload, PaymentRequirements, SettleResponse } from '@x402/core/types';
 import type { X402Requirement } from './types';
@@ -33,11 +34,62 @@ export function isX402FacilitatorEnabled(): boolean {
   return Boolean(facilitatorSecret());
 }
 
+interface DiagnosticEventLike {
+  event: {
+    type: { name: string };
+    contractId?: { toXDR?: (encoding: string) => string } | null;
+    body?: { v0?: { topics: xdr.ScVal[]; data: xdr.ScVal } };
+  };
+}
+
+/**
+ * Custom-account aware facilitator.
+ *
+ * The stock `@x402/stellar` facilitator requires every contract event in the
+ * simulation to be the single token `transfer` event. That holds for classic
+ * G-account payers, but a passkey SmartAccount authorizes the transfer through
+ * `__check_auth`, which calls PriceGuard + PolicySigner and emits their guard
+ * events (`PolicyRecorded`, …). Those events are not token movements.
+ *
+ * We therefore keep the official validation verbatim, but only feed it events
+ * emitted by the expected token contract: the transfer itself must still be
+ * unique and match from / to / amount / asset exactly. Guardrail events from
+ * the account's own contracts are ignored.
+ */
+function withCustomAccountSupport(scheme: ExactStellarScheme): ExactStellarScheme {
+  const internals = scheme as unknown as {
+    validateSimulationEvents: (
+      events: DiagnosticEventLike[],
+      fromAddress: string,
+      toAddress: string,
+      expectedAmount: bigint | string,
+      expectedAsset: string,
+    ) => unknown;
+  };
+  const strictValidate = internals.validateSimulationEvents.bind(scheme);
+  internals.validateSimulationEvents = (events, fromAddress, toAddress, expectedAmount, expectedAsset) => {
+    const tokenEvents = (events ?? []).filter((diagnostic) => {
+      const event = diagnostic?.event;
+      if (!event || event.type?.name !== 'contract' || !event.contractId) return false;
+      try {
+        const contractAddress = Address.fromScAddress(
+          xdr.ScAddress.scAddressTypeContract(event.contractId as unknown as xdr.ContractId),
+        ).toString();
+        return contractAddress === expectedAsset;
+      } catch {
+        return false;
+      }
+    });
+    return strictValidate(tokenEvents, fromAddress, toAddress, expectedAmount, expectedAsset);
+  };
+  return scheme;
+}
+
 function getFacilitator(): ExactStellarScheme {
   if (holder.__orbitalX402Facilitator) return holder.__orbitalX402Facilitator;
   const secret = facilitatorSecret();
   if (!secret) throw new Error('X402_FACILITATOR_SECRET not configured');
-  const scheme = new ExactStellarScheme([createEd25519Signer(secret, X402_NETWORK)]);
+  const scheme = withCustomAccountSupport(new ExactStellarScheme([createEd25519Signer(secret, X402_NETWORK)]));
   holder.__orbitalX402Facilitator = scheme;
   return scheme;
 }
@@ -52,10 +104,22 @@ export interface X402VerifyOutcome {
   error?: string;
 }
 
+/** Reasons that mean "the RPC hiccuped", not "the payment is bad". */
+const TRANSIENT_VERIFY_REASONS = new Set(['unexpected_verify_error']);
+
+function isTransientReason(reason?: string): boolean {
+  return Boolean(reason && TRANSIENT_VERIFY_REASONS.has(reason));
+}
+
 export async function verifyX402Payment(header: string, requirement: X402Requirement): Promise<X402VerifyOutcome> {
   try {
     const payload = decodeX402Header(header);
-    const result = await getFacilitator().verify(payload, requirement as unknown as PaymentRequirements);
+    const req = requirement as unknown as PaymentRequirements;
+    let result = await getFacilitator().verify(payload, req);
+    for (let attempt = 0; !result.isValid && isTransientReason(result.invalidReason) && attempt < 2; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 1200 * (attempt + 1)));
+      result = await getFacilitator().verify(payload, req);
+    }
     if (!result.isValid) {
       return { ok: false, payer: result.payer, error: result.invalidMessage || result.invalidReason || 'payment verification failed' };
     }
@@ -85,11 +149,22 @@ export async function settleX402Payment(header: string, requirement: X402Require
     const payload = decodeX402Header(header);
     const scheme = getFacilitator();
     const req = requirement as unknown as PaymentRequirements;
-    const verify = await scheme.verify(payload, req);
+    let verify = await scheme.verify(payload, req);
+    for (let attempt = 0; !verify.isValid && isTransientReason(verify.invalidReason) && attempt < 2; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 1200 * (attempt + 1)));
+      verify = await scheme.verify(payload, req);
+    }
     if (!verify.isValid) {
       return { ok: false, payer: verify.payer, error: verify.invalidMessage || verify.invalidReason || 'payment verification failed' };
     }
-    const settle = await scheme.settle(payload, req);
+    // settle() re-verifies internally; a transient RPC failure surfaces as
+    // `success: false` with reason `unexpected_verify_error` (no tx submitted),
+    // so it is safe to retry.
+    let settle = await scheme.settle(payload, req);
+    for (let attempt = 0; !settle.success && isTransientReason(settle.errorReason) && attempt < 2; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+      settle = await scheme.settle(payload, req);
+    }
     const responseHeader = encodePaymentResponseHeader(settle);
     if (!settle.success) {
       return {

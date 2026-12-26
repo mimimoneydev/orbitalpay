@@ -91,21 +91,17 @@ deploy() {
   printf '%s' "$id"
 }
 
-say "Deploying PolicySigner"
-POLICY_ID="$(deploy "$WASM_DIR/policy_signer.wasm" "$OWNER_KEY" --owner "$OWNER" --max_tx_amount 500000000 --daily_limit 2000000000)"
+say "Deploying PolicySigner (owner = relayer, admin passkey required)"
+POLICY_ID="$(deploy "$WASM_DIR/policy_signer.wasm" "$OWNER_KEY" --owner "$OWNER" --admin_passkey "$PK_PUB" --max_tx_amount 500000000 --daily_limit 2000000000)"
 ok "policy-signer: $POLICY_ID"
 
-say "Deploying PriceGuard"
-PRICE_ID="$(deploy "$WASM_DIR/price_guard.wasm" "$OWNER_KEY" --admin "$OWNER" --max_staleness_secs 3600 --max_deviation_bps 200)"
+say "Deploying PriceGuard (admin = relayer, admin passkey required)"
+PRICE_ID="$(deploy "$WASM_DIR/price_guard.wasm" "$OWNER_KEY" --admin "$OWNER" --admin_passkey "$PK_PUB" --max_staleness_secs 3600 --max_deviation_bps 200)"
 ok "price-guard:  $PRICE_ID"
 
 say "Deploying X402Escrow"
 ESCROW_ID="$(deploy "$WASM_DIR/x402_escrow.wasm" "$OWNER_KEY" --admin "$OWNER")"
 ok "x402-escrow:  $ESCROW_ID"
-
-say "Deploying SmartAccount (passkey + guardrails)"
-SMART_ID="$(deploy "$WASM_DIR/smart_account.wasm" "$DEPLOYER_KEY" --owner "$OWNER" --passkey_pubkey "$PK_PUB" --policy_signer "$POLICY_ID" --price_guard "$PRICE_ID")"
-ok "smart-account: $SMART_ID"
 
 say "Deploying demo USDC + EURC Stellar Asset Contracts"
 USDC_ID="$(stellar contract asset deploy --asset "USDC:$OWNER" --source-account "$OWNER_KEY" --network "$NETWORK" 2>&1 | grep -E '^C[A-Z2-7]{55}$' | tail -n 1)"
@@ -113,6 +109,10 @@ EURC_ID="$(stellar contract asset deploy --asset "EURC:$OWNER" --source-account 
 [ -n "$USDC_ID" ] && [ -n "$EURC_ID" ] || { echo "token deployment failed"; exit 1; }
 ok "USDC SAC: $USDC_ID"
 ok "EURC SAC: $EURC_ID"
+
+say "Deploying SmartAccount (passkey authority + guardrails + token registry)"
+SMART_ID="$(deploy "$WASM_DIR/smart_account.wasm" "$DEPLOYER_KEY" --owner "$OWNER" --passkey_pubkey "$PK_PUB" --policy_signer "$POLICY_ID" --price_guard "$PRICE_ID" --usdc_token "$USDC_ID" --eurc_token "$EURC_ID")"
+ok "smart-account: $SMART_ID"
 
 say "Creating merchant stablecoin trustlines"
 for key in "$MERCHANT_KEY" "$SUPPLIER_KEY"; do
@@ -122,23 +122,6 @@ for key in "$MERCHANT_KEY" "$SUPPLIER_KEY"; do
 done
 stellar tx new change-trust --source-account "$X402_PAYER_KEY" --network "$NETWORK" --line "USDC:$OWNER" >/dev/null 2>&1 || true
 ok "trustlines ready"
-
-say "Configuring policy allowlist + oracle feeds"
-stellar contract invoke --id "$POLICY_ID" --source-account "$OWNER_KEY" --network "$NETWORK" -- set_merchant --owner "$OWNER" --merchant "$MERCHANT" --allowed true >/dev/null
-stellar contract invoke --id "$POLICY_ID" --source-account "$OWNER_KEY" --network "$NETWORK" -- set_merchant --owner "$OWNER" --merchant "$SUPPLIER" --allowed true >/dev/null
-
-NOW="$(date +%s)"
-while read -r pair r1 r2; do
-  stellar contract invoke --id "$PRICE_ID" --source-account "$OWNER_KEY" --network "$NETWORK" -- update_feeds --admin "$OWNER" --pair "$pair" --reflector_price "$r1" --redstone_price "$r2" --observed_at "$NOW" >/dev/null
-  ok "feed $pair = $r1 / $r2"
-done <<'EOF'
-USDC_USD 10000000 10000000
-EURC_USD 10840000 10850000
-USD_UGX 36840000000 36860000000
-USD_KES 1294000000 1296000000
-USD_TZS 26450000000 26550000000
-EURC_UGX 39930000000 39960000000
-EOF
 
 say "Funding demo liquidity (5,000 USDC + 1,000 EURC vault, 100 USDC x402 payer)"
 # The issuer G-account has an unlimited SAC balance, so no mint call is needed:
@@ -246,6 +229,12 @@ console.log('  ✓ deployments/testnet.json');
 console.log('  ✓ web/src/lib/testnet-deployments.json');
 console.log('  ✓ web/.env.local');
 NODE
+
+say "Allowlisting merchants + pushing live oracle feeds (passkey-signed)"
+if [ ! -d "$ROOT/node_modules/tsx" ]; then
+  (cd "$ROOT" && npm install --no-audit --no-fund >/dev/null 2>&1)
+fi
+(cd "$ROOT" && npx tsx scripts/admin-seed.ts)
 
 printf "\n\033[1;32m✅ OrbitalPay deployed to Stellar Testnet\033[0m\n"
 printf "SmartAccount  %s\nPolicySigner  %s\nPriceGuard    %s\nX402Escrow    %s\n" "$SMART_ID" "$POLICY_ID" "$PRICE_ID" "$ESCROW_ID"

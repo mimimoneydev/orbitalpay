@@ -90,24 +90,50 @@ function passkeySignatureVal(a: { authenticator_data: string; client_data_json: 
 async function simulateView<T>(contractId: string, method: string, args: xdr.ScVal[] = []): Promise<T> {
   const source = ownerKeypair();
   if (!source) throw new Error('owner key not configured');
-  const account = await server.getAccount(source.publicKey());
+  const account = await rpcRetry(() => server.getAccount(source.publicKey()));
   const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
     .addOperation(new Contract(contractId).call(method, ...args))
     .setTimeout(60)
     .build();
-  const sim = await server.simulateTransaction(tx);
+  const sim = await rpcRetry(() => server.simulateTransaction(tx));
   if ('error' in sim && sim.error) throw new Error(`simulation failed: ${sim.error}`);
   const retval = 'result' in sim ? sim.result?.retval : undefined;
   return (retval ? scValToNative(retval) : undefined) as T;
 }
 
-async function invokeContract<T = unknown>(
+/**
+ * In-process FIFO lock for relayer transactions. Every mutation is built from
+ * the relayer account's current sequence number, so two concurrent flows
+ * (e.g. a background oracle refresh and an agent payment) would otherwise
+ * collide with `tx_bad_seq` / never-confirmed transactions. Holding this lock
+ * across build → sign → send → confirm makes relayer writes sequential.
+ */
+const relayerLock = globalThis as unknown as { __orbitalRelayerQueue?: Promise<unknown> };
+
+function withRelayerLock<T>(task: () => Promise<T>): Promise<T> {
+  const previous = relayerLock.__orbitalRelayerQueue ?? Promise.resolve();
+  const run = previous.then(task, task);
+  relayerLock.__orbitalRelayerQueue = run.catch(() => undefined);
+  return run;
+}
+
+/** RPC calls can fail transiently on a flaky network; retry once before giving up. */
+async function rpcRetry<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    await sleep(600);
+    return call();
+  }
+}
+
+async function invokeContractOnce<T = unknown>(
   contractId: string,
   method: string,
   args: xdr.ScVal[],
   signer: Keypair,
 ): Promise<{ hash: string; result: T }> {
-  const account = await server.getAccount(signer.publicKey());
+  const account = await rpcRetry(() => server.getAccount(signer.publicKey()));
   const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
     .addOperation(new Contract(contractId).call(method, ...args))
     .setTimeout(90)
@@ -126,15 +152,55 @@ async function invokeContract<T = unknown>(
     throw new Error(`transaction rejected: ${JSON.stringify(sent.errorResult ?? sent.status)}`);
   }
   const hash = sent.hash;
-  let got = await server.getTransaction(hash);
-  for (let i = 0; i < 45 && got.status === 'NOT_FOUND'; i++) {
+  let got: Awaited<ReturnType<typeof server.getTransaction>> = { status: 'NOT_FOUND' } as Awaited<
+    ReturnType<typeof server.getTransaction>
+  >;
+  for (let i = 0; i < 60; i++) {
+    try {
+      got = await server.getTransaction(hash);
+    } catch {
+      // Transient RPC error while polling — keep waiting, the tx may still land.
+    }
+    if (got.status !== 'NOT_FOUND') break;
     await sleep(1000);
-    got = await server.getTransaction(hash);
   }
   if (got.status === 'FAILED') throw new Error(`transaction failed on-chain: ${hash}`);
   if (got.status !== 'SUCCESS') throw new Error(`transaction not confirmed in time: ${hash}`);
   const result = got.returnValue ? (scValToNative(got.returnValue) as T) : (undefined as T);
   return { hash, result };
+}
+
+/**
+ * Builds, signs, submits and confirms a contract call from the relayer account.
+ * Serialized through `withRelayerLock`. Retries only on definite non-inclusion
+ * (`tx_bad_seq`, `TRY_AGAIN_LATER`, a transaction still NOT_FOUND after the
+ * confirmation window, or a transport error before acceptance); every OrbitalPay
+ * mutation is nonce-bound on-chain, so a retried payload can never double-spend.
+ */
+async function invokeContract<T = unknown>(
+  contractId: string,
+  method: string,
+  args: xdr.ScVal[],
+  signer: Keypair,
+): Promise<{ hash: string; result: T }> {
+  return withRelayerLock(async () => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await invokeContractOnce<T>(contractId, method, args, signer);
+      } catch (error) {
+        lastError = error;
+        const message = error instanceof Error ? error.message : String(error);
+        const retryable =
+          /tx_bad_seq|TRY_AGAIN_LATER|not confirmed in time|fetch failed|ECONNRESET|ETIMEDOUT|socket hang up|network/i.test(
+            message,
+          );
+        if (!retryable || attempt === 2) throw error;
+        await sleep(1500 * (attempt + 1));
+      }
+    }
+    throw lastError;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -340,10 +406,12 @@ export async function setPolicyOnChain(input: {
   if (capsChanged) {
     const maxTx = input.maxTxAmount ?? snap.policy.maxTxAmount;
     const daily = input.dailyLimit ?? snap.policy.dailyLimit;
+    const digestArgs = [i128Val(Math.round(maxTx * 1e7)), i128Val(Math.round(daily * 1e7))];
+    const signed = await passkeySigned(CONTRACTS.policySigner, 'policy_digest', digestArgs);
     const res = await invokeContract(
       CONTRACTS.policySigner,
       'set_policy',
-      [addrVal(owner.publicKey()), i128Val(Math.round(maxTx * 1e7)), i128Val(Math.round(daily * 1e7))],
+      [addrVal(owner.publicKey()), ...digestArgs, bytesVal(signed.passkeyHex), signed.sig],
       owner,
     );
     hashes.push(res.hash);
@@ -354,10 +422,12 @@ export async function setPolicyOnChain(input: {
   if (configChanged) {
     const dev = input.maxDeviationBps ?? snap.config.maxDeviationBps;
     const stale = input.maxStalenessSecs ?? snap.config.maxStalenessSecs;
+    const digestArgs = [u64Val(stale), u32Val(dev)];
+    const signed = await passkeySigned(CONTRACTS.priceGuard, 'config_digest', digestArgs);
     const res = await invokeContract(
       CONTRACTS.priceGuard,
       'set_config',
-      [addrVal(owner.publicKey()), u64Val(stale), u32Val(dev)],
+      [addrVal(owner.publicKey()), ...digestArgs, bytesVal(signed.passkeyHex), signed.sig],
       owner,
     );
     hashes.push(res.hash);
@@ -369,10 +439,12 @@ export async function setPolicyOnChain(input: {
 export async function setMerchantOnChain(address: string, allowed: boolean): Promise<string> {
   const owner = ownerKeypair();
   if (!owner || !isChainEnabled()) throw new Error('chain not configured');
+  const digestArgs = [addrVal(address), nativeToScVal(allowed, { type: 'bool' })];
+  const signed = await passkeySigned(CONTRACTS.policySigner, 'merchant_digest', digestArgs);
   const res = await invokeContract(
     CONTRACTS.policySigner,
     'set_merchant',
-    [addrVal(owner.publicKey()), addrVal(address), nativeToScVal(allowed, { type: 'bool' })],
+    [addrVal(owner.publicKey()), ...digestArgs, bytesVal(signed.passkeyHex), signed.sig],
     owner,
   );
   invalidateChainCache();
@@ -407,16 +479,13 @@ export async function pushFeedOnChain(
       redstone = values ? Number(values.redstone) : Math.round((FEED_FALLBACK[pair] ?? 1) * 1e7);
     }
   }
+  const observed = observedAt ?? Math.floor(Date.now() / 1000);
+  const digestArgs = [symVal(pair), i128Val(reflector), i128Val(redstone), u64Val(observed)];
+  const signed = await passkeySigned(CONTRACTS.priceGuard, 'feed_digest', digestArgs);
   const res = await invokeContract(
     CONTRACTS.priceGuard,
     'update_feeds',
-    [
-      addrVal(owner.publicKey()),
-      symVal(pair),
-      i128Val(reflector),
-      i128Val(redstone),
-      u64Val(observedAt ?? Math.floor(Date.now() / 1000)),
-    ],
+    [addrVal(owner.publicKey()), ...digestArgs, bytesVal(signed.passkeyHex), signed.sig],
     owner,
   );
   invalidateChainCache();
@@ -451,12 +520,27 @@ export async function setStaleModeOnChain(stale: boolean): Promise<string> {
   return pushFeedOnChain('EURC_UGX', observedAt, live || undefined);
 }
 
-/** Reads a 32-byte digest view from SmartAccount and converts it to a Buffer. */
-async function digestView(method: string, args: xdr.ScVal[]): Promise<Buffer> {
-  const raw = await simulateView<Uint8Array | Buffer>(CONTRACTS.smartAccount, method, args);
+/** Reads a 32-byte digest view from a contract and converts it to a Buffer. */
+async function digestView(contractId: string, method: string, args: xdr.ScVal[]): Promise<Buffer> {
+  const raw = await simulateView<Uint8Array | Buffer>(contractId, method, args);
   const buf = Buffer.from(raw as Uint8Array);
   if (buf.length !== 32) throw new Error(`${method} returned ${buf.length} bytes, expected 32`);
   return buf;
+}
+
+/**
+ * Signs a contract-computed admin digest with the software passkey. The relayer
+ * owner key only pays fees; the passkey is required for policy, allowlist,
+ * oracle-config and feed updates.
+ */
+async function passkeySigned(contractId: string, digestMethod: string, digestArgs: xdr.ScVal[]) {
+  const digest = await digestView(contractId, digestMethod, digestArgs);
+  const assertion = createSoftwareAssertion(
+    digest,
+    demoPasskey(),
+    process.env.DEMO_PASSKEY_ORIGIN || 'http://localhost:3000',
+  );
+  return { passkeyHex: DEPLOYMENTS.passkey.demo.publicKeyHex, sig: passkeySignatureVal(assertion) };
 }
 
 /**
@@ -469,7 +553,7 @@ export async function addPasskeyOnChain(publicKeyHex: string): Promise<string | 
   if (!owner || !isChainEnabled()) throw new Error('chain not configured');
   try {
     const newPasskey = bytesVal(publicKeyHex);
-    const digest = await digestView('passkey_admin_digest', [symVal('add'), newPasskey]);
+    const digest = await digestView(CONTRACTS.smartAccount, 'passkey_admin_digest', [symVal('add'), newPasskey]);
     const assertion = createSoftwareAssertion(digest, demoPasskey(), process.env.DEMO_PASSKEY_ORIGIN || 'http://localhost:3000');
     const res = await invokeContract(
       CONTRACTS.smartAccount,
@@ -693,7 +777,7 @@ export async function withdrawUsdcFromSmartAccount(amount: number, to: string): 
   const owner = ownerKeypair();
   if (!owner || !isChainEnabled()) throw new Error('chain not configured');
   const stroops = Math.round(amount * 1e7);
-  const digest = await digestView('withdraw_digest', [addrVal(TOKENS.USDC.contractId), i128Val(stroops), addrVal(to)]);
+  const digest = await digestView(CONTRACTS.smartAccount, 'withdraw_digest', [addrVal(TOKENS.USDC.contractId), i128Val(stroops), addrVal(to)]);
   const assertion = createSoftwareAssertion(digest, demoPasskey(), process.env.DEMO_PASSKEY_ORIGIN || 'http://localhost:3000');
   const res = await invokeContract(
     CONTRACTS.smartAccount,

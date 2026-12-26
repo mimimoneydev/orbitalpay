@@ -10,6 +10,8 @@
  *     MoMo payout, resource release via the on-chain settlement receipt.
  *  3. Real x402 exact-scheme payment from the official @x402/fetch client, settled on
  *     Stellar Testnet by the self-hosted facilitator (PAYMENT-SIGNATURE → 200).
+ *  3b. x402 paid directly from the passkey SmartAccount (custom account __check_auth),
+ *      plus an over-cap x402 transfer rejected by on-chain policy during simulation.
  *  4. Policy guardrail: $120 checkout blocked on-chain with ExceedsTxCap (1005), no funds moved.
  *  5. Stale oracle: EURC/UGX settlement blocked on-chain with ErrStaleOracle (2003), no funds moved.
  *  6. Oracle restore works and on-chain nonce / escrow count / USDC balance reconcile.
@@ -188,6 +190,103 @@ async function main() {
   assert('Malformed PAYMENT-SIGNATURE is rejected', x402Malformed.status === 402 || x402Malformed.status === 400, `HTTP ${x402Malformed.status}`);
 
   // -------------------------------------------------------------------------
+  // 2c) x402 paid directly from the passkey SmartAccount (custom account)
+  // -------------------------------------------------------------------------
+  log('→', 'Paying an invoice directly from the passkey SmartAccount (x402 + __check_auth)…');
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'deployments', 'testnet.json'), 'utf8')) as {
+    contracts: { smartAccount: string };
+    passkey: { demo: { publicKeyHex: string; d: string; x: string; y: string } };
+  };
+  const { createPasskeyAccountSigner } = await import('../web/src/lib/x402-account-signer');
+  const accountSigner = createPasskeyAccountSigner({
+    smartAccount: manifest.contracts.smartAccount,
+    passkeyPublicKeyHex: manifest.passkey.demo.publicKeyHex,
+    passkeyKey: { d: manifest.passkey.demo.d, x: manifest.passkey.demo.x, y: manifest.passkey.demo.y },
+    origin: process.env.DEMO_PASSKEY_ORIGIN || 'http://localhost:3000',
+  });
+  const accountInvoice = await api<{
+    invoice: { id: string };
+    challengeUrl: string;
+    paymentRequirements: { asset: string };
+  }>('/api/x402/invoice', {
+    method: 'POST',
+    body: JSON.stringify({ merchantId: 'kampala-cloud', amount: 0.25, currency: 'USDC', description: 'E2E x402 from passkey SmartAccount' }),
+  });
+  const payFromAccount = wrapFetchWithPaymentFromConfig(fetch, {
+    schemes: [{ network: 'stellar:*', client: new ExactStellarScheme(accountSigner) }],
+    spendControls: {
+      maxAmountPerPayment: false,
+      allowedAssets: [{ network: 'stellar:testnet', asset: accountInvoice.paymentRequirements.asset, maxAmountPerPayment: '100000000' }],
+    },
+  });
+  let accountRes: Response;
+  try {
+    accountRes = await payFromAccount(accountInvoice.challengeUrl, { method: 'GET' });
+  } catch (error) {
+    const cause = (error as { cause?: Error }).cause;
+    throw new Error(
+      `x402 SmartAccount payment could not be created: ${error instanceof Error ? error.message : String(error)}` +
+        (cause?.message ? ` (${cause.message.slice(0, 200)})` : ''),
+    );
+  }
+  const accountBody = (await accountRes.json()) as {
+    paid?: boolean;
+    error?: string;
+    proof?: { transaction?: string; payer?: string };
+    invoice?: { status?: string; txHash?: string };
+  };
+  assert(
+    'x402 paid from passkey SmartAccount via __check_auth',
+    accountRes.status === 200 &&
+      accountBody.paid === true &&
+      accountBody.proof?.payer === manifest.contracts.smartAccount &&
+      Boolean(accountBody.proof?.transaction) &&
+      accountBody.invoice?.status === 'paid',
+    accountBody.paid
+      ? `HTTP ${accountRes.status} · tx=${shortHash(accountBody.proof?.transaction)} · payer=${accountBody.proof?.payer?.slice(0, 10)}…`
+      : `HTTP ${accountRes.status} · ${accountBody.error?.slice(0, 120) ?? 'no error message'}`,
+  );
+
+  // An x402 transfer above the $50 per-tx cap must be rejected on-chain during
+  // payment creation (the client re-simulates and __check_auth fails policy).
+  const overCapInvoice = await api<{
+    invoice: { id: string };
+    challengeUrl: string;
+  }>('/api/x402/invoice', {
+    method: 'POST',
+    body: JSON.stringify({ merchantId: 'kampala-cloud', amount: 120, currency: 'USDC', description: 'E2E over-cap x402 from SmartAccount' }),
+  });
+  // The client-side spend control must allow 120 USDC here so the payment is
+  // actually built and simulated — otherwise the block would be client-side
+  // only. The rejection must come from SmartAccount.__check_auth → PolicySigner.
+  const payOverCap = wrapFetchWithPaymentFromConfig(fetch, {
+    schemes: [{ network: 'stellar:*', client: new ExactStellarScheme(accountSigner) }],
+    spendControls: {
+      maxAmountPerPayment: false,
+      allowedAssets: [{ network: 'stellar:testnet', asset: accountInvoice.paymentRequirements.asset, maxAmountPerPayment: '2000000000' }],
+    },
+  });
+  let overCapBlocked = false;
+  let overCapDetail = '';
+  try {
+    const overRes = await payOverCap(overCapInvoice.challengeUrl, { method: 'GET' });
+    overCapDetail = `HTTP ${overRes.status}`;
+    overCapBlocked = overRes.status === 402;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const cause = (error as { cause?: Error }).cause?.message ?? '';
+    const combined = `${message} ${cause}`;
+    overCapDetail = combined.slice(0, 200);
+    // On-chain rejection surfaces from simulation as PolicyRejected (contract
+    // error #15) or a failed simulation; a client-side spendControls rejection
+    // does not count as an on-chain block.
+    overCapBlocked = /simulat|PolicyRejected|Error\(Contract, #15\)|HostError|contract/i.test(combined) && !/spendControls/i.test(combined);
+  }
+  assert('x402 transfer above the $50 cap is blocked on-chain by PolicySigner (__check_auth)', overCapBlocked, overCapDetail);
+  const overCapView = await api<{ invoice: { status: string } }>(`/api/invoice/${overCapInvoice.invoice.id}`);
+  assert('Blocked x402 invoice stays open (no funds moved)', overCapView.invoice.status === 'open', `status=${overCapView.invoice.status}`);
+
+  // -------------------------------------------------------------------------
   // 3) Policy guardrail block (real on-chain PaymentBlocked)
   // -------------------------------------------------------------------------
   log('→', 'Running policy block ($120.00 vs $50.00 cap)…');
@@ -222,8 +321,8 @@ async function main() {
   const nonceAfter = after.chain.nonce ?? 0;
   const escrowAfter = after.chain.escrowTotal ?? 0;
   assert('Nonce incremented by exactly 1 (guarded happy path)', nonceAfter === nonceBefore + 1, `${nonceBefore} → ${nonceAfter}`);
-  assert('Escrow receipts incremented by 2 (guarded + x402 lanes)', escrowAfter === escrowBefore + 2, `${escrowBefore} → ${escrowAfter}`);
-  assert('SmartAccount USDC debited by 18.50', Math.abs(usdcBefore - after.balances.USDC - 18.5) < 0.001, `${usdcBefore.toFixed(2)} → ${after.balances.USDC.toFixed(2)} USDC`);
+  assert('Escrow receipts incremented by 3 (guarded + 2 x402 lanes)', escrowAfter === escrowBefore + 3, `${escrowBefore} → ${escrowAfter}`);
+  assert('SmartAccount USDC debited by 18.75 (18.50 guarded + 0.25 x402)', Math.abs(usdcBefore - after.balances.USDC - 18.75) < 0.001, `${usdcBefore.toFixed(2)} → ${after.balances.USDC.toFixed(2)} USDC`);
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -236,6 +335,7 @@ async function main() {
       happyPayment: happy.txHash,
       happyEscrowReceipt: happy.escrowTxHash,
       x402Payment: x402Body.proof?.transaction,
+      x402SmartAccountPayment: accountBody.proof?.transaction,
       policyBlocked: policyRun.txHash,
       staleOracleBlocked: staleRun.txHash,
     },
@@ -250,6 +350,7 @@ async function main() {
   console.log(`Happy payment    ${happy.txHash}`);
   console.log(`Escrow receipt   ${happy.escrowTxHash}`);
   console.log(`x402 settlement  ${x402Body.proof?.transaction}`);
+  console.log(`x402 SmartAcct   ${accountBody.proof?.transaction}`);
   console.log(`Policy blocked   ${policyRun.txHash}`);
   console.log(`Stale blocked    ${staleRun.txHash}`);
   console.log(`Chain state      nonce ${nonceBefore}→${nonceAfter} · escrow ${escrowBefore}→${escrowAfter} · USDC ${usdcBefore.toFixed(2)}→${after.balances.USDC.toFixed(2)}`);
