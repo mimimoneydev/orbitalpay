@@ -104,8 +104,18 @@ ESCROW_ID="$(deploy "$WASM_DIR/x402_escrow.wasm" "$OWNER_KEY" --admin "$OWNER")"
 ok "x402-escrow:  $ESCROW_ID"
 
 say "Deploying demo USDC + EURC Stellar Asset Contracts"
-USDC_ID="$(stellar contract asset deploy --asset "USDC:$OWNER" --source-account "$OWNER_KEY" --network "$NETWORK" 2>&1 | grep -E '^C[A-Z2-7]{55}$' | tail -n 1)"
-EURC_ID="$(stellar contract asset deploy --asset "EURC:$OWNER" --source-account "$OWNER_KEY" --network "$NETWORK" 2>&1 | grep -E '^C[A-Z2-7]{55}$' | tail -n 1)"
+# SAC contract IDs are deterministic per (asset, network). If the issuer key was
+# used before (e.g. re-running the deploy), the SAC already exists and the CLI
+# returns Error(Storage, ExistingValue) — reuse the derived ID instead of failing.
+sac_id() {
+  local asset="$1" id
+  id="$(stellar contract id asset --asset "$asset" --network "$NETWORK" 2>/dev/null | grep -E '^C[A-Z2-7]{55}$' | tail -n 1)"
+  [ -n "$id" ] || { echo "could not derive SAC id for $asset" >&2; exit 1; }
+  stellar contract asset deploy --asset "$asset" --source-account "$OWNER_KEY" --network "$NETWORK" >/dev/null 2>&1 || true
+  printf '%s' "$id"
+}
+USDC_ID="$(sac_id "USDC:$OWNER")"
+EURC_ID="$(sac_id "EURC:$OWNER")"
 [ -n "$USDC_ID" ] && [ -n "$EURC_ID" ] || { echo "token deployment failed"; exit 1; }
 ok "USDC SAC: $USDC_ID"
 ok "EURC SAC: $EURC_ID"

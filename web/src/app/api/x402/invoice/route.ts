@@ -32,6 +32,16 @@ function paidResource(invoiceId: string) {
 }
 
 function originOf(request: Request): string {
+  // Behind a reverse proxy (published demo) the public host arrives in
+  // x-forwarded-host; locally it is the Host header. Prefer those over
+  // request.url so challengeUrl / payUrl always point at the public origin.
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const host = forwardedHost || request.headers.get('host')?.trim();
+  if (host) {
+    const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+    const proto = forwardedProto || (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ? 'http' : 'https');
+    return `${proto}://${host}`;
+  }
   return new URL(request.url).origin;
 }
 
