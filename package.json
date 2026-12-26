@@ -17,7 +17,8 @@
     "seed": "tsx scripts/fund-and-seed.ts",
     "verify:e2e": "tsx scripts/verify-e2e.ts",
     "verify": "npm run test:contracts && npm run test:passkey && npm run verify:e2e",
-    "test:passkey": "tsx scripts/test-passkey.ts"
+    "test:passkey": "tsx scripts/test-passkey.ts",
+    "judge:setup": "bash scripts/judge-setup.sh"
   },
   "dependencies": {
     "@noble/curves": "^2.5.2",
