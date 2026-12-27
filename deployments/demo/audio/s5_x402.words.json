@@ -1,0 +1,307 @@
+[
+ {
+  "offset": 0.1,
+  "duration": 0.180291,
+  "text": "On"
+ },
+ {
+  "offset": 0.292291,
+  "duration": 0.048083,
+  "text": "the"
+ },
+ {
+  "offset": 0.352416,
+  "duration": 0.336541,
+  "text": "merchant"
+ },
+ {
+  "offset": 0.700958,
+  "duration": 0.408666,
+  "text": "side"
+ },
+ {
+  "offset": 1.482208,
+  "duration": 0.252416,
+  "text": "every"
+ },
+ {
+  "offset": 1.746625,
+  "duration": 0.432708,
+  "text": "invoice"
+ },
+ {
+  "offset": 2.191333,
+  "duration": 0.336541,
+  "text": "becomes"
+ },
+ {
+  "offset": 2.539916,
+  "duration": 0.048083,
+  "text": "a"
+ },
+ {
+  "offset": 2.6,
+  "duration": 0.504791,
+  "text": "standard"
+ },
+ {
+  "offset": 3.128833,
+  "duration": 0.15625,
+  "text": "X"
+ },
+ {
+  "offset": 3.297125,
+  "duration": 0.613,
+  "text": "four-oh-two"
+ },
+ {
+  "offset": 3.922125,
+  "duration": 0.348541,
+  "text": "payment"
+ },
+ {
+  "offset": 4.282708,
+  "duration": 0.552875,
+  "text": "request"
+ },
+ {
+  "offset": 5.182208,
+  "duration": 0.3125,
+  "text": "Any"
+ },
+ {
+  "offset": 5.50675,
+  "duration": 0.204333,
+  "text": "X"
+ },
+ {
+  "offset": 5.723083,
+  "duration": 0.564916,
+  "text": "four-oh-two"
+ },
+ {
+  "offset": 6.3,
+  "duration": 0.348541,
+  "text": "client"
+ },
+ {
+  "offset": 6.660583,
+  "duration": 0.132208,
+  "text": "can"
+ },
+ {
+  "offset": 6.804791,
+  "duration": 0.264416,
+  "text": "pay"
+ },
+ {
+  "offset": 7.08125,
+  "duration": 0.096166,
+  "text": "it"
+ },
+ {
+  "offset": 7.622125,
+  "duration": 0.45675,
+  "text": "four-oh-two"
+ },
+ {
+  "offset": 8.090875,
+  "duration": 0.372583,
+  "text": "Payment"
+ },
+ {
+  "offset": 8.4755,
+  "duration": 0.528833,
+  "text": "Required"
+ },
+ {
+  "offset": 9.292791,
+  "duration": 0.024041,
+  "text": "a"
+ },
+ {
+  "offset": 9.328833,
+  "duration": 0.348541,
+  "text": "signed"
+ },
+ {
+  "offset": 9.689416,
+  "duration": 0.360583,
+  "text": "payment"
+ },
+ {
+  "offset": 10.386541,
+  "duration": 0.15625,
+  "text": "two"
+ },
+ {
+  "offset": 10.554791,
+  "duration": 0.3005,
+  "text": "hundred"
+ },
+ {
+  "offset": 10.867291,
+  "duration": 0.096166,
+  "text": "O"
+ },
+ {
+  "offset": 10.9755,
+  "duration": 0.348541,
+  "text": "K"
+ },
+ {
+  "offset": 11.732708,
+  "duration": 0.276458,
+  "text": "settled"
+ },
+ {
+  "offset": 12.021166,
+  "duration": 0.16825,
+  "text": "by"
+ },
+ {
+  "offset": 12.201458,
+  "duration": 0.084125,
+  "text": "our"
+ },
+ {
+  "offset": 12.297583,
+  "duration": 0.697125,
+  "text": "facilitator"
+ },
+ {
+  "offset": 13.34325,
+  "duration": 0.16825,
+  "text": "And"
+ },
+ {
+  "offset": 13.523541,
+  "duration": 0.060083,
+  "text": "the"
+ },
+ {
+  "offset": 13.595666,
+  "duration": 0.288458,
+  "text": "smart"
+ },
+ {
+  "offset": 13.896166,
+  "duration": 0.3125,
+  "text": "account"
+ },
+ {
+  "offset": 14.220666,
+  "duration": 0.15625,
+  "text": "can"
+ },
+ {
+  "offset": 14.388958,
+  "duration": 0.240375,
+  "text": "pay"
+ },
+ {
+  "offset": 14.641333,
+  "duration": 0.180291,
+  "text": "X"
+ },
+ {
+  "offset": 14.833666,
+  "duration": 0.613,
+  "text": "four-oh-two"
+ },
+ {
+  "offset": 15.470666,
+  "duration": 0.540875,
+  "text": "invoices"
+ },
+ {
+  "offset": 16.023541,
+  "duration": 0.540875,
+  "text": "directly"
+ },
+ {
+  "offset": 16.888958,
+  "duration": 0.252416,
+  "text": "because"
+ },
+ {
+  "offset": 17.153375,
+  "duration": 0.108166,
+  "text": "it"
+ },
+ {
+  "offset": 17.273541,
+  "duration": 0.408666,
+  "text": "implements"
+ },
+ {
+  "offset": 17.69425,
+  "duration": 0.576916,
+  "text": "Soroban's"
+ },
+ {
+  "offset": 18.283166,
+  "duration": 0.348541,
+  "text": "custom"
+ },
+ {
+  "offset": 18.64375,
+  "duration": 0.3125,
+  "text": "account"
+ },
+ {
+  "offset": 18.96825,
+  "duration": 0.252416,
+  "text": "hook"
+ },
+ {
+  "offset": 19.56925,
+  "duration": 0.16825,
+  "text": "The"
+ },
+ {
+  "offset": 19.7495,
+  "duration": 0.396625,
+  "text": "passkey"
+ },
+ {
+  "offset": 20.158166,
+  "duration": 0.516833,
+  "text": "signs"
+ },
+ {
+  "offset": 20.81925,
+  "duration": 0.14425,
+  "text": "and"
+ },
+ {
+  "offset": 20.9755,
+  "duration": 0.252416,
+  "text": "both"
+ },
+ {
+  "offset": 21.239916,
+  "duration": 0.564916,
+  "text": "guardrails"
+ },
+ {
+  "offset": 21.816833,
+  "duration": 0.180291,
+  "text": "run"
+ },
+ {
+  "offset": 22.009125,
+  "duration": 0.528833,
+  "text": "on-chain"
+ },
+ {
+  "offset": 22.55,
+  "duration": 0.408666,
+  "text": "inside"
+ },
+ {
+  "offset": 22.970666,
+  "duration": 0.492791,
+  "text": "check-auth"
+ }
+]

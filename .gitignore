@@ -31,3 +31,5 @@ npm-debug.log*
 .vscode/
 *.swp
 
+# Demo video intermediates (regenerable with deployments/demo/mix_audio.py)
+deployments/demo/mix.wav

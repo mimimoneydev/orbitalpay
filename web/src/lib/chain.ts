@@ -170,6 +170,31 @@ async function invokeContractOnce<T = unknown>(
   return { hash, result };
 }
 
+function isRetryableInvoke(message: string): boolean {
+  return /tx_bad_seq|TRY_AGAIN_LATER|not confirmed in time|fetch failed|ECONNRESET|ETIMEDOUT|socket hang up|network/i.test(message);
+}
+
+/** Same as `invokeContract` but must be called while holding the relayer lock. */
+async function invokeContractUnlocked<T = unknown>(
+  contractId: string,
+  method: string,
+  args: xdr.ScVal[],
+  signer: Keypair,
+): Promise<{ hash: string; result: T }> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await invokeContractOnce<T>(contractId, method, args, signer);
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : String(error);
+      if (!isRetryableInvoke(message) || attempt === 2) throw error;
+      await sleep(1500 * (attempt + 1));
+    }
+  }
+  throw lastError;
+}
+
 /**
  * Builds, signs, submits and confirms a contract call from the relayer account.
  * Serialized through `withRelayerLock`. Retries only on definite non-inclusion
@@ -183,20 +208,44 @@ async function invokeContract<T = unknown>(
   args: xdr.ScVal[],
   signer: Keypair,
 ): Promise<{ hash: string; result: T }> {
+  return withRelayerLock(() => invokeContractUnlocked<T>(contractId, method, args, signer));
+}
+
+/**
+ * Passkey-signed admin call. The digest is read, signed and submitted inside
+ * the relayer lock so the admin nonce cannot advance between signing and
+ * submission; a stale digest (`InvalidChallenge`) is retried with a fresh one.
+ */
+async function invokePasskeyAdmin<T = unknown>(
+  contractId: string,
+  method: string,
+  digestMethod: string,
+  digestArgs: xdr.ScVal[],
+  buildArgs: (passkeyHex: string, sig: xdr.ScVal) => xdr.ScVal[],
+  signer: Keypair,
+): Promise<{ hash: string; result: T }> {
   return withRelayerLock(async () => {
     let lastError: unknown;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 4; attempt++) {
       try {
-        return await invokeContractOnce<T>(contractId, method, args, signer);
+        const digest = await digestView(contractId, digestMethod, digestArgs);
+        const assertion = createSoftwareAssertion(
+          digest,
+          demoPasskey(),
+          process.env.DEMO_PASSKEY_ORIGIN || 'http://localhost:3000',
+        );
+        return await invokeContractOnce<T>(
+          contractId,
+          method,
+          buildArgs(DEPLOYMENTS.passkey.demo.publicKeyHex, passkeySignatureVal(assertion)),
+          signer,
+        );
       } catch (error) {
         lastError = error;
         const message = error instanceof Error ? error.message : String(error);
-        const retryable =
-          /tx_bad_seq|TRY_AGAIN_LATER|not confirmed in time|fetch failed|ECONNRESET|ETIMEDOUT|socket hang up|network/i.test(
-            message,
-          );
-        if (!retryable || attempt === 2) throw error;
-        await sleep(1500 * (attempt + 1));
+        const retryable = isRetryableInvoke(message) || /InvalidChallenge|Error\(Contract, #(9|10)\)/i.test(message);
+        if (!retryable || attempt === 3) throw error;
+        await sleep(900 * (attempt + 1));
       }
     }
     throw lastError;
@@ -407,11 +456,12 @@ export async function setPolicyOnChain(input: {
     const maxTx = input.maxTxAmount ?? snap.policy.maxTxAmount;
     const daily = input.dailyLimit ?? snap.policy.dailyLimit;
     const digestArgs = [i128Val(Math.round(maxTx * 1e7)), i128Val(Math.round(daily * 1e7))];
-    const signed = await passkeySigned(CONTRACTS.policySigner, 'policy_digest', digestArgs);
-    const res = await invokeContract(
+    const res = await invokePasskeyAdmin(
       CONTRACTS.policySigner,
       'set_policy',
-      [addrVal(owner.publicKey()), ...digestArgs, bytesVal(signed.passkeyHex), signed.sig],
+      'policy_digest',
+      digestArgs,
+      (pk, sig) => [addrVal(owner.publicKey()), ...digestArgs, bytesVal(pk), sig],
       owner,
     );
     hashes.push(res.hash);
@@ -423,11 +473,12 @@ export async function setPolicyOnChain(input: {
     const dev = input.maxDeviationBps ?? snap.config.maxDeviationBps;
     const stale = input.maxStalenessSecs ?? snap.config.maxStalenessSecs;
     const digestArgs = [u64Val(stale), u32Val(dev)];
-    const signed = await passkeySigned(CONTRACTS.priceGuard, 'config_digest', digestArgs);
-    const res = await invokeContract(
+    const res = await invokePasskeyAdmin(
       CONTRACTS.priceGuard,
       'set_config',
-      [addrVal(owner.publicKey()), ...digestArgs, bytesVal(signed.passkeyHex), signed.sig],
+      'config_digest',
+      digestArgs,
+      (pk, sig) => [addrVal(owner.publicKey()), ...digestArgs, bytesVal(pk), sig],
       owner,
     );
     hashes.push(res.hash);
@@ -440,11 +491,12 @@ export async function setMerchantOnChain(address: string, allowed: boolean): Pro
   const owner = ownerKeypair();
   if (!owner || !isChainEnabled()) throw new Error('chain not configured');
   const digestArgs = [addrVal(address), nativeToScVal(allowed, { type: 'bool' })];
-  const signed = await passkeySigned(CONTRACTS.policySigner, 'merchant_digest', digestArgs);
-  const res = await invokeContract(
+  const res = await invokePasskeyAdmin(
     CONTRACTS.policySigner,
     'set_merchant',
-    [addrVal(owner.publicKey()), ...digestArgs, bytesVal(signed.passkeyHex), signed.sig],
+    'merchant_digest',
+    digestArgs,
+    (pk, sig) => [addrVal(owner.publicKey()), ...digestArgs, bytesVal(pk), sig],
     owner,
   );
   invalidateChainCache();
@@ -481,11 +533,12 @@ export async function pushFeedOnChain(
   }
   const observed = observedAt ?? Math.floor(Date.now() / 1000);
   const digestArgs = [symVal(pair), i128Val(reflector), i128Val(redstone), u64Val(observed)];
-  const signed = await passkeySigned(CONTRACTS.priceGuard, 'feed_digest', digestArgs);
-  const res = await invokeContract(
+  const res = await invokePasskeyAdmin(
     CONTRACTS.priceGuard,
     'update_feeds',
-    [addrVal(owner.publicKey()), ...digestArgs, bytesVal(signed.passkeyHex), signed.sig],
+    'feed_digest',
+    digestArgs,
+    (pk, sig) => [addrVal(owner.publicKey()), ...digestArgs, bytesVal(pk), sig],
     owner,
   );
   invalidateChainCache();
@@ -529,21 +582,6 @@ async function digestView(contractId: string, method: string, args: xdr.ScVal[])
 }
 
 /**
- * Signs a contract-computed admin digest with the software passkey. The relayer
- * owner key only pays fees; the passkey is required for policy, allowlist,
- * oracle-config and feed updates.
- */
-async function passkeySigned(contractId: string, digestMethod: string, digestArgs: xdr.ScVal[]) {
-  const digest = await digestView(contractId, digestMethod, digestArgs);
-  const assertion = createSoftwareAssertion(
-    digest,
-    demoPasskey(),
-    process.env.DEMO_PASSKEY_ORIGIN || 'http://localhost:3000',
-  );
-  return { passkeyHex: DEPLOYMENTS.passkey.demo.publicKeyHex, sig: passkeySignatureVal(assertion) };
-}
-
-/**
  * Adds a browser passkey. SmartAccount requires a WebAuthn assertion from an
  * existing registered passkey over `passkey_admin_digest("add", new_passkey)`;
  * the server-side demo passkey co-signs, while the owner key only pays fees.
@@ -553,17 +591,13 @@ export async function addPasskeyOnChain(publicKeyHex: string): Promise<string | 
   if (!owner || !isChainEnabled()) throw new Error('chain not configured');
   try {
     const newPasskey = bytesVal(publicKeyHex);
-    const digest = await digestView(CONTRACTS.smartAccount, 'passkey_admin_digest', [symVal('add'), newPasskey]);
-    const assertion = createSoftwareAssertion(digest, demoPasskey(), process.env.DEMO_PASSKEY_ORIGIN || 'http://localhost:3000');
-    const res = await invokeContract(
+    const digestArgs = [symVal('add'), newPasskey];
+    const res = await invokePasskeyAdmin(
       CONTRACTS.smartAccount,
       'add_passkey',
-      [
-        addrVal(owner.publicKey()),
-        bytesVal(DEPLOYMENTS.passkey.demo.publicKeyHex),
-        newPasskey,
-        passkeySignatureVal(assertion),
-      ],
+      'passkey_admin_digest',
+      digestArgs,
+      (pk, sig) => [addrVal(owner.publicKey()), bytesVal(pk), newPasskey, sig],
       owner,
     );
     invalidateChainCache();
@@ -777,19 +811,13 @@ export async function withdrawUsdcFromSmartAccount(amount: number, to: string): 
   const owner = ownerKeypair();
   if (!owner || !isChainEnabled()) throw new Error('chain not configured');
   const stroops = Math.round(amount * 1e7);
-  const digest = await digestView(CONTRACTS.smartAccount, 'withdraw_digest', [addrVal(TOKENS.USDC.contractId), i128Val(stroops), addrVal(to)]);
-  const assertion = createSoftwareAssertion(digest, demoPasskey(), process.env.DEMO_PASSKEY_ORIGIN || 'http://localhost:3000');
-  const res = await invokeContract(
+  const digestArgs = [addrVal(TOKENS.USDC.contractId), i128Val(stroops), addrVal(to)];
+  const res = await invokePasskeyAdmin(
     CONTRACTS.smartAccount,
     'withdraw',
-    [
-      addrVal(owner.publicKey()),
-      addrVal(TOKENS.USDC.contractId),
-      i128Val(stroops),
-      addrVal(to),
-      bytesVal(DEPLOYMENTS.passkey.demo.publicKeyHex),
-      passkeySignatureVal(assertion),
-    ],
+    'withdraw_digest',
+    digestArgs,
+    (pk, sig) => [addrVal(owner.publicKey()), addrVal(TOKENS.USDC.contractId), i128Val(stroops), addrVal(to), bytesVal(pk), sig],
     owner,
   );
   invalidateChainCache();

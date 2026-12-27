@@ -292,7 +292,7 @@ export function guardrailError(code?: number): GuardrailErrorInfo {
     2003: {
       name: 'ErrStaleOracle',
       title: 'Stale oracle — settlement halted',
-      detail: 'PriceGuard reverted with ErrStaleOracle because the Reflector and RedStone observations are older than the freshness window.',
+      detail: 'PriceGuard reverted with ErrStaleOracle because the Reflector on-chain and FX reference observations are older than the freshness window.',
       protection: 'No funds moved. A cross-border payout was not quoted against a stale exchange rate.',
     },
     2004: {

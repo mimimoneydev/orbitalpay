@@ -1,0 +1,252 @@
+[
+ {
+  "offset": 0.1,
+  "duration": 0.16825,
+  "text": "At"
+ },
+ {
+  "offset": 0.280291,
+  "duration": 0.072125,
+  "text": "the"
+ },
+ {
+  "offset": 0.364416,
+  "duration": 0.372583,
+  "text": "center"
+ },
+ {
+  "offset": 0.749041,
+  "duration": 0.14425,
+  "text": "is"
+ },
+ {
+  "offset": 0.905291,
+  "duration": 0.060083,
+  "text": "a"
+ },
+ {
+  "offset": 0.977416,
+  "duration": 0.901458,
+  "text": "passkey-controlled"
+ },
+ {
+  "offset": 1.890875,
+  "duration": 0.540875,
+  "text": "Soroban"
+ },
+ {
+  "offset": 2.44375,
+  "duration": 0.3125,
+  "text": "smart"
+ },
+ {
+  "offset": 2.76825,
+  "duration": 0.372583,
+  "text": "account"
+ },
+ {
+  "offset": 3.4875,
+  "duration": 0.15625,
+  "text": "The"
+ },
+ {
+  "offset": 3.65575,
+  "duration": 0.492791,
+  "text": "passkey"
+ },
+ {
+  "offset": 4.28075,
+  "duration": 0.132208,
+  "text": "not"
+ },
+ {
+  "offset": 4.425,
+  "duration": 0.048083,
+  "text": "a"
+ },
+ {
+  "offset": 4.485083,
+  "duration": 0.360583,
+  "text": "server"
+ },
+ {
+  "offset": 4.857708,
+  "duration": 0.3245,
+  "text": "key"
+ },
+ {
+  "offset": 5.410583,
+  "duration": 0.733166,
+  "text": "authorizes"
+ },
+ {
+  "offset": 6.179791,
+  "duration": 0.264416,
+  "text": "every"
+ },
+ {
+  "offset": 6.45625,
+  "duration": 0.432708,
+  "text": "payment"
+ },
+ {
+  "offset": 6.997125,
+  "duration": 0.108166,
+  "text": "and"
+ },
+ {
+  "offset": 7.117291,
+  "duration": 0.576916,
+  "text": "withdrawal"
+ },
+ {
+  "offset": 8.042791,
+  "duration": 0.336541,
+  "text": "Every"
+ },
+ {
+  "offset": 8.391333,
+  "duration": 0.408666,
+  "text": "payment"
+ },
+ {
+  "offset": 8.812,
+  "duration": 0.14425,
+  "text": "then"
+ },
+ {
+  "offset": 8.96825,
+  "duration": 0.492791,
+  "text": "passes"
+ },
+ {
+  "offset": 9.473083,
+  "duration": 0.276458,
+  "text": "two"
+ },
+ {
+  "offset": 9.773541,
+  "duration": 0.504791,
+  "text": "on-chain"
+ },
+ {
+  "offset": 10.290375,
+  "duration": 0.649041,
+  "text": "guardrails"
+ },
+ {
+  "offset": 11.179791,
+  "duration": 0.552875,
+  "text": "PriceGuard"
+ },
+ {
+  "offset": 11.744708,
+  "duration": 0.588958,
+  "text": "verifies"
+ },
+ {
+  "offset": 12.345666,
+  "duration": 0.060083,
+  "text": "a"
+ },
+ {
+  "offset": 12.417791,
+  "duration": 0.649041,
+  "text": "dual-source"
+ },
+ {
+  "offset": 13.090875,
+  "duration": 0.396625,
+  "text": "oracle"
+ },
+ {
+  "offset": 13.4995,
+  "duration": 0.384625,
+  "text": "median"
+ },
+ {
+  "offset": 13.896166,
+  "duration": 0.15625,
+  "text": "for"
+ },
+ {
+  "offset": 14.064416,
+  "duration": 0.588958,
+  "text": "freshness"
+ },
+ {
+  "offset": 14.665375,
+  "duration": 0.084125,
+  "text": "and"
+ },
+ {
+  "offset": 14.761541,
+  "duration": 0.673083,
+  "text": "deviation"
+ },
+ {
+  "offset": 15.81925,
+  "duration": 0.096166,
+  "text": "and"
+ },
+ {
+  "offset": 15.927416,
+  "duration": 0.877416,
+  "text": "PolicySigner"
+ },
+ {
+  "offset": 16.816833,
+  "duration": 0.492791,
+  "text": "enforces"
+ },
+ {
+  "offset": 17.321625,
+  "duration": 0.901458,
+  "text": "per-transaction"
+ },
+ {
+  "offset": 18.235083,
+  "duration": 0.408666,
+  "text": "caps"
+ },
+ {
+  "offset": 18.896166,
+  "duration": 0.048083,
+  "text": "a"
+ },
+ {
+  "offset": 18.95625,
+  "duration": 0.264416,
+  "text": "daily"
+ },
+ {
+  "offset": 19.232708,
+  "duration": 0.3125,
+  "text": "limit"
+ },
+ {
+  "offset": 19.965875,
+  "duration": 0.072125,
+  "text": "and"
+ },
+ {
+  "offset": 20.05,
+  "duration": 0.060083,
+  "text": "an"
+ },
+ {
+  "offset": 20.122125,
+  "duration": 0.576916,
+  "text": "allowlisted"
+ },
+ {
+  "offset": 20.711041,
+  "duration": 0.360583,
+  "text": "merchant"
+ },
+ {
+  "offset": 21.083666,
+  "duration": 0.336541,
+  "text": "set"
+ }
+]

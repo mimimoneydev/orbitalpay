@@ -259,7 +259,7 @@ export function GuardrailsPanel() {
           <Button variant="ghost" onClick={reset} disabled={!dirty || saving}>
             <RotateCcw className="h-4 w-4" /> Reset
           </Button>
-          <span className="ml-auto text-[11px] text-muted-foreground">Requires owner auth · updates PolicySigner & PriceGuard</span>
+          <span className="ml-auto text-[11px] text-muted-foreground">Admin passkey + relayer co-sign · updates PolicySigner & PriceGuard</span>
         </div>
 
         {/* Allowlist */}

@@ -4,7 +4,7 @@
 
 OrbitalPay gives an autonomous agent a **passkey-controlled Stellar treasury** with on-chain spend caps, an allowlisted merchant set and a dual-oracle FX guard. The agent pays **real x402 v2 invoices** on Soroban; the merchant gets a local-currency payout through a **SEP-24/31 simulator** today, with a licensed anchor as the production integration.
 
-**Live demo (on-chain mode, Stellar Testnet, disposable keys):** <https://wbapp-xu0ljgke6nwopfyexsj1mf.app.workbuddy.cc/?sharecode=GMQ5BHRG7U> · **Code:** <https://github.com/mimimoneydev/orbitalpay>
+**Live demo (on-chain mode, Stellar Testnet, disposable keys):** <https://wbapp-xu0ljgke6nwopfyexsj1mf.app.workbuddy.cc/?sharecode=GMQ5BHRG7U> · **Code:** <https://github.com/mimimoneydev/orbitalpay> · **Demo video (2:37, narrated):** [`deployments/demo/OrbitalPay-Demo.mp4`](deployments/demo/OrbitalPay-Demo.mp4)
 
 Built for **Stellar Hacks: Full Orbit** (Dec 14–29, 2026).
 
@@ -159,6 +159,10 @@ CI (`.github/workflows/ci.yml`): `cargo fmt --check`, `cargo clippy -D warnings`
 Reconciliation: nonce **7 → 8**, escrow receipts **29 → 32** (guarded + 2 x402 lanes), SmartAccount USDC **4,870.00 → 4,851.25** (−$18.75: $18.50 guarded + $0.25 x402 from the SmartAccount).
 
 ---
+
+## Demo video
+
+[`deployments/demo/OrbitalPay-Demo.mp4`](deployments/demo/OrbitalPay-Demo.mp4) — 2 min 37 s, 1920×1080, narrated (en-US-AndrewNeural) with burned-in captions. It walks through the problem, the architecture, the live app on Testnet (happy path, policy block 1005, stale oracle 2003), the real x402 flow (including the SmartAccount paying via `__check_auth`), and the hackathon tech/proof panel. Sources (stage HTML, screenshots, narration script, timeline, mix script) are in [`deployments/demo/`](deployments/demo/).
 
 ## Screenshots
 

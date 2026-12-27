@@ -44,7 +44,7 @@ export function OraclePanel() {
       toast[next ? 'warning' : 'success'](next ? 'Stale oracle attack armed' : 'Oracle feeds restored', {
         description: next
           ? 'EURC/UGX observations aged past the freshness window. Run scenario 3 to see PriceGuard revert.'
-          : 'Fresh Reflector + RedStone observations pushed to PriceGuard.',
+          : 'Fresh Reflector on-chain + FX reference observations pushed to PriceGuard.',
       });
       if (res.warning) toast.warning('Simulator flag toggled', { description: res.warning });
     } catch (err) {
@@ -64,7 +64,7 @@ export function OraclePanel() {
             </span>
             <div>
               <CardTitle>Oracle & network health</CardTitle>
-              <CardDescription>Reflector + RedStone medianized by PriceGuard</CardDescription>
+              <CardDescription>Reflector on-chain + FX reference medianized by PriceGuard</CardDescription>
             </div>
           </div>
           <Button
@@ -141,7 +141,7 @@ export function OraclePanel() {
                 <div className="min-w-0 flex-1">
                   <p className="font-mono text-sm font-semibold tabular">{formatRate(feed.median)}</p>
                   <p className="truncate text-[10px] text-muted-foreground">
-                    R {formatRate(feed.reflector)} · RS {formatRate(feed.redstone)} · {bpsToPct(feed.deviationBps)}
+                    Reflector {formatRate(feed.reflector)} · FX ref {formatRate(feed.redstone)} · {bpsToPct(feed.deviationBps)}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">

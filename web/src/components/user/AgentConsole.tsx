@@ -58,7 +58,7 @@ const ACCENTS: Record<string, { border: string; icon: string; badge: 'indigo' | 
 
 const DEFAULT_STEPS: TimelineStep[] = [
   { id: 1, key: 'challenge', title: 'HTTP 402 Challenge', detail: 'Negotiate invoice and x402 payment requirements from the merchant endpoint.', status: 'pending' },
-  { id: 2, key: 'oracle', title: 'Multi-Oracle Check', detail: 'Medianize Reflector + RedStone feeds; reject stale or manipulated rates.', status: 'pending' },
+  { id: 2, key: 'oracle', title: 'Multi-Oracle Check', detail: 'Medianize Reflector on-chain + FX reference feeds; reject stale or manipulated rates.', status: 'pending' },
   { id: 3, key: 'policy', title: 'Soroban Policy Check', detail: 'Verify allowlist, per-transaction cap and remaining daily allowance.', status: 'pending' },
   { id: 4, key: 'settle', title: 'Passkey / Agent Settlement', detail: 'Sign a WebAuthn assertion and settle USDC or EURC via SmartAccount.execute_payment.', status: 'pending' },
   { id: 5, key: 'receipt', title: 'Mobile Money Receipt', detail: 'Disburse local currency through the SEP-24/31 simulator and release the x402 resource.', status: 'pending' },

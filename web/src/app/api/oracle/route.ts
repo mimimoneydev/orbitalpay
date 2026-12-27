@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     appendActivity(state, {
       type: 'oracle',
       title: 'Oracle feeds refreshed',
-      detail: `${txHashes.length} Reflector + RedStone pairs pushed to PriceGuard${keepStale ? ' • EURC/UGX kept stale by demo switch' : ''}${warning ? ' (simulator)' : ''}`,
+      detail: `${txHashes.length} Reflector + FX reference pairs pushed to PriceGuard${keepStale ? ' • EURC/UGX kept stale by demo switch' : ''}${warning ? ' (simulator)' : ''}`,
       status: chainOk ? 'success' : 'warning',
       txHash: txHashes[txHashes.length - 1],
     });
@@ -125,7 +125,7 @@ export async function POST(request: Request) {
     title: stale ? 'Stale oracle attack simulated' : 'EURC/UGX oracle feeds restored',
     detail: stale
       ? 'EURC/UGX observations aged beyond the freshness window • USD/UGX stays healthy for the happy path'
-      : 'Fresh Reflector + RedStone observations pushed to PriceGuard',
+      : 'Fresh Reflector + FX reference observations pushed to PriceGuard',
     status: stale ? 'warning' : 'success',
     txHash,
   });

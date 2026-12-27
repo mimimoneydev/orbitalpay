@@ -269,7 +269,7 @@ export async function runAgent(input: AgentRunInput): Promise<AgentRun> {
       addStep(
         'oracle',
         'Multi-Oracle Check',
-        `Reflector ${formatRate(feed.reflector)} • RedStone ${formatRate(feed.redstone)} • observation age ${ageSecs}s > ${state.policy.maxStalenessSecs}s freshness window → ErrStaleOracle`,
+        `Reflector ${formatRate(feed.reflector)} • FX ref ${formatRate(feed.redstone)} • observation age ${ageSecs}s > ${state.policy.maxStalenessSecs}s freshness window → ErrStaleOracle`,
         'blocked',
         {
           code: 2003,
@@ -280,7 +280,7 @@ export async function runAgent(input: AgentRunInput): Promise<AgentRun> {
       addStep(
         'oracle',
         'Multi-Oracle Check',
-        `Reflector ${formatRate(feed.reflector)} vs RedStone ${formatRate(feed.redstone)} diverge ${feed.deviationBps} bps > ${maxBps} bps threshold → ErrPriceDeviationExceeded`,
+        `Reflector ${formatRate(feed.reflector)} vs FX ref ${formatRate(feed.redstone)} diverge ${feed.deviationBps} bps > ${maxBps} bps threshold → ErrPriceDeviationExceeded`,
         'blocked',
         {
           code: 2004,
@@ -291,7 +291,7 @@ export async function runAgent(input: AgentRunInput): Promise<AgentRun> {
       addStep(
         'oracle',
         'Multi-Oracle Check',
-        `Reflector ${formatRate(feed.reflector)} • RedStone ${formatRate(feed.redstone)} → median ${formatRate(rate)} ${feedMeta.quote}/${feedMeta.base} • deviation ${feed.deviationBps} bps ≤ ${maxBps} bps`,
+        `Reflector ${formatRate(feed.reflector)} • FX ref ${formatRate(feed.redstone)} → median ${formatRate(rate)} ${feedMeta.quote}/${feedMeta.base} • deviation ${feed.deviationBps} bps ≤ ${maxBps} bps`,
         'done',
         {
           txHash: refreshTx,

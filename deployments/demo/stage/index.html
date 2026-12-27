@@ -1,0 +1,837 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>OrbitalPay — Demo Stage</title>
+<style>
+  @font-face { font-family: 'Inter'; src: url('/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-style: normal; }
+  @font-face { font-family: 'JetBrains Mono'; src: url('/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2'); font-weight: 100 800; font-style: normal; }
+
+  :root {
+    --indigo: #4f46e5; --violet: #7c3aed; --emerald: #10b981; --sky: #0ea5e9;
+    --ink: #0f172a; --muted: #64748b; --line: #e2e8f0;
+    --dark: #05070d; --card: #0f172a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #000; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: 'Inter', system-ui, sans-serif; color: var(--ink); }
+  .scene { position: absolute; inset: 0; opacity: 0; visibility: hidden; overflow: hidden; }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+  /* ---------- shared backgrounds ---------- */
+  .bg-light { background: linear-gradient(160deg, #f7f9fd 0%, #eef2fb 46%, #f6f7fc 100%); }
+  .bg-dark { background: radial-gradient(1200px 800px at 18% 12%, #131a35 0%, #070a14 55%, #04060c 100%); }
+  .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; pointer-events: none; }
+  .grid-lines { position: absolute; inset: 0; background-image: linear-gradient(rgba(15,23,42,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(15,23,42,.045) 1px, transparent 1px); background-size: 64px 64px; mask-image: radial-gradient(ellipse at 50% 40%, black 30%, transparent 78%); -webkit-mask-image: radial-gradient(ellipse at 50% 40%, black 30%, transparent 78%); }
+  .grid-lines.dark { background-image: linear-gradient(rgba(148,163,184,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.07) 1px, transparent 1px); }
+
+  .chapter { position: absolute; left: 72px; top: 46px; display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-radius: 999px; font-size: 21px; font-weight: 650; letter-spacing: .01em; }
+  .chapter.light { background: rgba(255,255,255,.86); color: #334155; border: 1px solid rgba(15,23,42,.08); box-shadow: 0 8px 24px -14px rgba(15,23,42,.25); }
+  .chapter.dark { background: rgba(148,163,184,.10); color: #cbd5e1; border: 1px solid rgba(148,163,184,.2); }
+  .chapter .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--indigo); box-shadow: 0 0 14px var(--indigo); }
+  .chapter.dark .dot { background: #818cf8; box-shadow: 0 0 14px #818cf8; }
+
+  .wm { position: absolute; right: 64px; top: 44px; display: flex; align-items: center; gap: 12px; font-weight: 750; font-size: 23px; letter-spacing: -.01em; }
+  .wm .mark { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #4f46e5, #7c3aed 60%, #6366f1); display: flex; align-items: center; justify-content: center; position: relative; box-shadow: 0 8px 20px -8px rgba(79,70,229,.8); }
+  .wm .mark i { position: absolute; right: -2px; top: -2px; width: 10px; height: 10px; border-radius: 50%; background: #34d399; border: 2px solid #fff; }
+  .wm.light { color: #0f172a; }
+  .wm.dark { color: #f8fafc; }
+  .wm.dark .mark i { border-color: #070a14; }
+  .wm .pay { color: #6366f1; }
+  .wm.dark .pay { color: #a5b4fc; }
+
+  /* ---------- caption ---------- */
+  #caption { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); max-width: 1500px; padding: 14px 30px; border-radius: 16px; background: rgba(2,6,23,.82); color: #fff; font-size: 33px; font-weight: 550; letter-spacing: -.005em; line-height: 1.25; text-align: center; opacity: 0; box-shadow: 0 18px 40px -18px rgba(0,0,0,.6); white-space: nowrap; }
+  #caption span { color: #a5b4fc; }
+
+  /* ---------- intro ---------- */
+  #s0 .ring { position: absolute; left: 50%; top: 50%; border-radius: 50%; border: 1.5px solid rgba(148,163,184,.16); }
+  #s0 .planet { position: absolute; left: 0; top: 0; border-radius: 50%; }
+  #s0 .core { position: absolute; left: 50%; top: 50%; width: 760px; height: 760px; transform: translate(-50%,-50%); border-radius: 50%; background: radial-gradient(circle, rgba(99,102,241,.22) 0%, rgba(99,102,241,.06) 42%, transparent 68%); }
+  #s0 .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #s0 .logoWrap { display: flex; align-items: center; gap: 30px; }
+  #s0 .logo { width: 132px; height: 132px; border-radius: 36px; background: linear-gradient(135deg, #4f46e5, #7c3aed 58%, #6366f1); display: flex; align-items: center; justify-content: center; position: relative; box-shadow: 0 30px 80px -20px rgba(99,102,241,.75), inset 0 1px 0 rgba(255,255,255,.25); }
+  #s0 .logo i { position: absolute; right: 4px; top: 4px; width: 30px; height: 30px; border-radius: 50%; background: #34d399; border: 6px solid #060913; box-shadow: 0 0 24px rgba(52,211,153,.9); }
+  #s0 .word { font-size: 138px; font-weight: 800; letter-spacing: -.045em; color: #fff; line-height: 1; }
+  #s0 .word span { background: linear-gradient(120deg, #a5b4fc, #818cf8 40%, #c4b5fd); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #s0 .kicker { margin-top: 26px; font-size: 24px; letter-spacing: .42em; text-transform: uppercase; color: #94a3b8; font-weight: 650; padding-left: .42em; }
+  #s0 .tagline { margin-top: 54px; font-size: 46px; font-weight: 600; color: #e2e8f0; letter-spacing: -.02em; }
+  #s0 .tagline b { background: linear-gradient(100deg, #818cf8, #38bdf8 55%, #34d399); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; }
+  #s0 .chip { margin-top: 44px; display: inline-flex; align-items: center; gap: 12px; padding: 12px 26px; border-radius: 999px; border: 1px solid rgba(148,163,184,.28); background: rgba(15,23,42,.55); color: #cbd5e1; font-size: 24px; font-weight: 550; }
+  #s0 .chip b { width: 10px; height: 10px; border-radius: 50%; background: #34d399; box-shadow: 0 0 16px #34d399; }
+
+  /* ---------- problem ---------- */
+  #s1 .head { position: absolute; left: 96px; top: 128px; font-size: 80px; font-weight: 800; letter-spacing: -.035em; color: #fff; line-height: 1.04; }
+  #s1 .head span { color: #fb7185; }
+  #s1 .sub { position: absolute; left: 100px; top: 322px; font-size: 29px; color: #94a3b8; font-weight: 500; }
+  #s1 .cards { position: absolute; left: 96px; right: 96px; top: 396px; display: flex; gap: 34px; }
+  #s1 .card { flex: 1; border-radius: 28px; padding: 36px 36px 38px; background: linear-gradient(180deg, rgba(30,41,59,.82), rgba(15,23,42,.86)); border: 1px solid rgba(148,163,184,.18); box-shadow: 0 30px 70px -30px rgba(0,0,0,.7); position: relative; }
+  #s1 .card .ico { width: 72px; height: 72px; border-radius: 20px; display: flex; align-items: center; justify-content: center; background: rgba(244,63,94,.14); border: 1px solid rgba(244,63,94,.3); color: #fb7185; }
+  #s1 .card .ok { position: absolute; right: 30px; top: 34px; width: 54px; height: 54px; border-radius: 50%; background: rgba(16,185,129,.16); border: 1px solid rgba(52,211,153,.45); color: #34d399; display: flex; align-items: center; justify-content: center; }
+  #s1 .card h3 { margin: 28px 0 12px; font-size: 38px; font-weight: 750; letter-spacing: -.02em; color: #f8fafc; }
+  #s1 .card p { margin: 0; font-size: 25px; line-height: 1.45; color: #94a3b8; font-weight: 450; }
+  #s1 .banner { position: absolute; left: 96px; right: 96px; bottom: 128px; display: flex; align-items: center; gap: 22px; padding: 26px 34px; border-radius: 24px; background: linear-gradient(90deg, rgba(79,70,229,.28), rgba(124,58,237,.22) 55%, rgba(16,185,129,.18)); border: 1px solid rgba(129,140,248,.45); box-shadow: 0 30px 80px -30px rgba(79,70,229,.55); }
+  #s1 .banner .shield { width: 58px; height: 58px; border-radius: 16px; background: linear-gradient(135deg, #4f46e5, #7c3aed); display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+  #s1 .banner div b { display: block; font-size: 33px; font-weight: 750; color: #fff; letter-spacing: -.015em; }
+  #s1 .banner div span { display: block; margin-top: 6px; font-size: 24px; color: #c7d2fe; font-weight: 500; }
+
+  /* ---------- architecture ---------- */
+  #s2 .left { position: absolute; left: 84px; top: 146px; width: 540px; }
+  #s2 .left h2 { margin: 0 0 12px; font-size: 57px; font-weight: 800; letter-spacing: -.035em; color: #fff; line-height: 1.04; }
+  #s2 .left h2 span { background: linear-gradient(100deg, #818cf8, #38bdf8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #s2 .left .lead { font-size: 24px; color: #94a3b8; line-height: 1.42; margin-bottom: 22px; font-weight: 450; }
+  #s2 .bullet { display: flex; gap: 16px; padding: 17px 20px; border-radius: 18px; background: rgba(15,23,42,.72); border: 1px solid rgba(148,163,184,.16); margin-bottom: 14px; }
+  #s2 .bullet .bi { width: 44px; height: 44px; border-radius: 13px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; }
+  #s2 .bullet b { display: block; font-size: 25px; font-weight: 700; color: #f1f5f9; letter-spacing: -.01em; }
+  #s2 .bullet span { display: block; margin-top: 4px; font-size: 20px; color: #94a3b8; line-height: 1.34; }
+  #s2 .diagram { position: absolute; left: 640px; top: 132px; width: 1210px; height: 880px; transform: scale(0.9); transform-origin: 0 0; }
+  #s2 .diagram svg.lines { position: absolute; inset: 0; overflow: visible; }
+  #s2 .node { position: absolute; border-radius: 22px; padding: 20px 24px; background: rgba(15,23,42,.88); border: 1px solid rgba(148,163,184,.2); box-shadow: 0 24px 60px -30px rgba(0,0,0,.8); }
+  #s2 .node .nt { font-size: 25px; font-weight: 750; color: #f8fafc; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
+  #s2 .node .ns { margin-top: 6px; font-size: 19px; color: #94a3b8; line-height: 1.35; }
+  #s2 .node .tag { display: inline-block; margin-top: 10px; font-size: 17px; padding: 4px 10px; border-radius: 8px; background: rgba(148,163,184,.12); color: #cbd5e1; }
+  #s2 .node.core { border: 1.5px solid rgba(129,140,248,.65); background: linear-gradient(160deg, rgba(49,46,129,.75), rgba(15,23,42,.92)); box-shadow: 0 0 0 6px rgba(99,102,241,.08), 0 30px 80px -30px rgba(79,70,229,.6); }
+  #s2 .node.hl { box-shadow: 0 0 0 3px rgba(52,211,153,.35), 0 24px 60px -20px rgba(16,185,129,.4); border-color: rgba(52,211,153,.6); }
+  #s2 .glowring { position: absolute; border-radius: 24px; border: 2px solid rgba(129,140,248,.55); pointer-events: none; }
+  #s2 .pulse { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #a5b4fc; box-shadow: 0 0 0 6px rgba(129,140,248,.25), 0 0 26px #818cf8; }
+  #s2 .pulse.green { background: #6ee7b7; box-shadow: 0 0 0 6px rgba(52,211,153,.22), 0 0 26px #34d399; }
+  #s2 .lbl { position: absolute; font-size: 17px; color: #94a3b8; background: rgba(5,7,13,.85); padding: 3px 10px; border-radius: 8px; border: 1px solid rgba(148,163,184,.16); white-space: nowrap; }
+  #s2 .foot { position: absolute; left: 84px; bottom: 108px; font-size: 22px; color: #64748b; }
+
+  /* ---------- tour / light scenes ---------- */
+  .browser { position: absolute; border-radius: 22px; overflow: hidden; background: #fff; border: 1px solid rgba(15,23,42,.1); box-shadow: 0 50px 120px -40px rgba(30,41,59,.45), 0 12px 30px -18px rgba(30,41,59,.25); }
+  .browser .bar { height: 46px; display: flex; align-items: center; gap: 9px; padding: 0 18px; background: linear-gradient(180deg, #f8fafc, #eef2f7); border-bottom: 1px solid rgba(15,23,42,.08); position: relative; z-index: 3; }
+  .browser .bar i { width: 13px; height: 13px; border-radius: 50%; }
+  .browser .bar .url { position: absolute; left: 50%; transform: translateX(-50%); font-size: 16px; color: #64748b; background: #fff; border: 1px solid rgba(15,23,42,.08); padding: 4px 22px; border-radius: 999px; font-weight: 550; }
+  .browser .view { position: absolute; left: 0; right: 0; top: 46px; bottom: 0; background: #f8fafc; }
+  .browser .shot { position: absolute; inset: 0; opacity: 0; }
+  .browser .shot img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; transform-origin: 50% 30%; will-change: transform; }
+
+  .side { position: absolute; top: 150px; }
+  .side h2 { margin: 0; font-size: 62px; font-weight: 800; letter-spacing: -.035em; color: #0f172a; line-height: 1.03; }
+  .side h2 span { background: linear-gradient(100deg, #4f46e5, #7c3aed 55%, #0ea5e9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .side .lead { margin-top: 20px; font-size: 27px; line-height: 1.45; color: #475569; font-weight: 450; }
+  .callout { display: flex; gap: 18px; align-items: flex-start; padding: 22px 24px; border-radius: 20px; background: rgba(255,255,255,.86); border: 1px solid rgba(15,23,42,.08); box-shadow: 0 24px 50px -32px rgba(30,41,59,.4); margin-top: 18px; }
+  .callout .ci { width: 46px; height: 46px; border-radius: 13px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; }
+  .callout b { display: block; font-size: 26px; font-weight: 720; letter-spacing: -.015em; color: #0f172a; }
+  .callout span { display: block; margin-top: 5px; font-size: 21px; color: #64748b; line-height: 1.4; }
+  .callout.red .ci { background: linear-gradient(135deg, #e11d48, #f43f5e); }
+  .callout.green .ci { background: linear-gradient(135deg, #059669, #10b981); }
+  .callout.indigo .ci { background: linear-gradient(135deg, #4f46e5, #7c3aed); }
+  .callout.amber .ci { background: linear-gradient(135deg, #d97706, #f59e0b); }
+  .callout.sky .ci { background: linear-gradient(135deg, #0284c7, #38bdf8); }
+
+  /* ---------- x402 protocol strip ---------- */
+  #s5 .proto { position: absolute; left: 96px; right: 96px; top: 170px; bottom: 130px; border-radius: 30px; background: radial-gradient(900px 500px at 20% 0%, #17204a 0%, #0a0f1f 60%, #070a14 100%); border: 1px solid rgba(129,140,248,.28); box-shadow: 0 50px 120px -40px rgba(30,41,59,.55); padding: 52px 60px; color: #e2e8f0; overflow: hidden; }
+  #s5 .proto h2 { margin: 0; font-size: 58px; font-weight: 800; letter-spacing: -.035em; color: #fff; }
+  #s5 .proto h2 span { background: linear-gradient(100deg, #818cf8, #38bdf8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #s5 .proto .sub { margin-top: 12px; font-size: 25px; color: #94a3b8; }
+  #s5 .steps { display: flex; align-items: stretch; gap: 0; margin-top: 44px; }
+  #s5 .step { flex: 1; border-radius: 22px; padding: 26px 26px 28px; background: rgba(15,23,42,.78); border: 1px solid rgba(148,163,184,.18); position: relative; }
+  #s5 .step .k { font-size: 17px; letter-spacing: .14em; text-transform: uppercase; color: #818cf8; font-weight: 700; }
+  #s5 .step b { display: block; margin-top: 12px; font-size: 30px; font-weight: 750; color: #fff; letter-spacing: -.015em; }
+  #s5 .step span { display: block; margin-top: 8px; font-size: 20px; color: #94a3b8; line-height: 1.4; }
+  #s5 .arrow { width: 64px; display: flex; align-items: center; justify-content: center; color: #64748b; flex-shrink: 0; }
+  #s5 .step.on { border-color: rgba(52,211,153,.65); box-shadow: 0 0 0 4px rgba(16,185,129,.12), 0 24px 60px -24px rgba(16,185,129,.5); }
+  #s5 .step.on .k { color: #6ee7b7; }
+  #s5 .term { margin-top: 38px; border-radius: 20px; background: rgba(2,6,23,.85); border: 1px solid rgba(148,163,184,.18); padding: 26px 30px; font-size: 24px; line-height: 1.62; }
+  #s5 .term .ln { display: flex; gap: 14px; align-items: baseline; white-space: nowrap; }
+  #s5 .term .ok { color: #34d399; font-weight: 700; }
+  #s5 .term .dim { color: #64748b; }
+  #s5 .term .hl { color: #a5b4fc; }
+  #s5 .term .cmd { color: #e2e8f0; }
+  #s5 .badgeRow { display: flex; gap: 14px; margin-top: 26px; flex-wrap: wrap; }
+  #s5 .pbadge { font-size: 20px; padding: 9px 18px; border-radius: 999px; background: rgba(99,102,241,.16); border: 1px solid rgba(129,140,248,.4); color: #c7d2fe; font-weight: 600; }
+
+  /* ---------- tech ---------- */
+  #s6 .head { position: absolute; left: 84px; top: 132px; }
+  #s6 .head h2 { margin: 0; font-size: 76px; font-weight: 800; letter-spacing: -.038em; color: #fff; line-height: 1.02; }
+  #s6 .head h2 span { background: linear-gradient(100deg, #818cf8, #38bdf8 55%, #34d399); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #s6 .head p { margin: 12px 0 0; font-size: 26px; color: #94a3b8; font-weight: 450; }
+  #s6 .chips { position: absolute; left: 84px; top: 322px; width: 1010px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  #s6 .tchip { display: flex; align-items: center; gap: 16px; padding: 15px 20px; border-radius: 18px; background: rgba(15,23,42,.8); border: 1px solid rgba(148,163,184,.17); }
+  #s6 .tchip .ti { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #fff; }
+  #s6 .tchip b { display: block; font-size: 23px; font-weight: 720; color: #f8fafc; letter-spacing: -.012em; }
+  #s6 .tchip span { display: block; margin-top: 2px; font-size: 18px; color: #94a3b8; }
+  #s6 .proof { position: absolute; right: 84px; top: 322px; width: 700px; border-radius: 26px; background: rgba(2,6,23,.82); border: 1px solid rgba(129,140,248,.3); padding: 26px 30px; box-shadow: 0 40px 100px -40px rgba(79,70,229,.55); }
+  #s6 .proof .pt { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #818cf8; }
+  #s6 .proof .row { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px dashed rgba(148,163,184,.18); font-size: 21px; }
+  #s6 .proof .row:last-child { border-bottom: 0; }
+  #s6 .proof .row span { color: #94a3b8; }
+  #s6 .proof .row b { color: #f1f5f9; font-weight: 650; }
+  #s6 .proof .row b.mono { font-size: 21px; color: #c7d2fe; }
+  #s6 .proof .stat { display: flex; gap: 14px; margin-bottom: 10px; }
+  #s6 .proof .stat div { flex: 1; border-radius: 16px; background: rgba(99,102,241,.14); border: 1px solid rgba(129,140,248,.3); padding: 13px 14px; text-align: center; }
+  #s6 .proof .stat b { display: block; font-size: 36px; font-weight: 800; color: #fff; letter-spacing: -.03em; }
+  #s6 .proof .stat span { display: block; margin-top: 4px; font-size: 18px; color: #a5b4fc; font-weight: 600; }
+  #s6 .proof .repo { margin-top: 14px; display: flex; align-items: center; gap: 12px; padding: 13px 18px; border-radius: 16px; background: rgba(16,185,129,.12); border: 1px solid rgba(52,211,153,.35); font-size: 20px; color: #a7f3d0; font-weight: 600; }
+  #s6 .repoRow { position: absolute; left: 84px; bottom: 104px; display: flex; gap: 16px; }
+  #s6 .pill { display: flex; align-items: center; gap: 10px; padding: 14px 24px; border-radius: 999px; background: rgba(15,23,42,.8); border: 1px solid rgba(148,163,184,.2); color: #cbd5e1; font-size: 23px; font-weight: 550; }
+
+  /* ---------- outro ---------- */
+  #s7 .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #s7 .logoWrap { display: flex; align-items: center; gap: 26px; }
+  #s7 .logo { width: 110px; height: 110px; border-radius: 30px; background: linear-gradient(135deg, #4f46e5, #7c3aed 58%, #6366f1); display: flex; align-items: center; justify-content: center; position: relative; box-shadow: 0 30px 80px -20px rgba(99,102,241,.75); }
+  #s7 .logo i { position: absolute; right: 2px; top: 2px; width: 26px; height: 26px; border-radius: 50%; background: #34d399; border: 5px solid #060913; }
+  #s7 .word { font-size: 116px; font-weight: 800; letter-spacing: -.045em; color: #fff; }
+  #s7 .word span { background: linear-gradient(120deg, #a5b4fc, #818cf8 40%, #c4b5fd); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #s7 .tagline { margin-top: 26px; font-size: 44px; font-weight: 600; color: #e2e8f0; letter-spacing: -.02em; }
+  #s7 .tagline b { background: linear-gradient(100deg, #818cf8, #38bdf8 55%, #34d399); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #s7 .links { margin-top: 54px; display: flex; gap: 20px; }
+  #s7 .link { display: flex; align-items: center; gap: 12px; padding: 18px 28px; border-radius: 18px; background: rgba(15,23,42,.78); border: 1px solid rgba(148,163,184,.22); color: #e2e8f0; font-size: 25px; font-weight: 600; }
+  #s7 .link span { color: #94a3b8; font-weight: 500; }
+  #s7 .fine { margin-top: 44px; font-size: 22px; color: #64748b; letter-spacing: .02em; }
+  #s7 .fadeblack { position: absolute; inset: 0; background: #000; opacity: 0; }
+
+  #flash { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 50; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- ================= S0 INTRO ================= -->
+  <section class="scene bg-dark" id="s0">
+    <div class="grid-lines dark"></div>
+    <div class="core" id="s0-core"></div>
+    <div id="s0-rings"></div>
+    <div class="center">
+      <div class="logoWrap" id="s0-logoWrap">
+        <div class="logo" id="s0-logo">
+          <svg width="70" height="70" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M10.4 21.9a10 10 0 0 0 9.941-15.416"/><path d="M13.5 2.1a10 10 0 0 0-9.841 15.416"/></svg>
+          <i></i>
+        </div>
+        <div class="word" id="s0-word">Orbital<span>Pay</span></div>
+      </div>
+      <div class="kicker" id="s0-kicker">Stellar treasury</div>
+      <div class="tagline" id="s0-tagline">On-chain spend limits for <b>AI agents</b></div>
+      <div class="chip" id="s0-chip"><b></b> Stellar Hacks: Full Orbit · 2026</div>
+    </div>
+  </section>
+
+  <!-- ================= S1 PROBLEM ================= -->
+  <section class="scene bg-dark" id="s1">
+    <div class="grid-lines dark"></div>
+    <div class="blob" style="width:620px;height:620px;left:-160px;top:-180px;background:#be123c;opacity:.20"></div>
+    <div class="blob" style="width:560px;height:560px;right:-140px;bottom:-200px;background:#4f46e5;opacity:.22"></div>
+    <div class="chapter dark" id="s1-chapter"><span class="dot"></span> 01 · The problem</div>
+    <div class="wm dark" id="s1-wm"><span class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M10.4 21.9a10 10 0 0 0 9.941-15.416"/><path d="M13.5 2.1a10 10 0 0 0-9.841 15.416"/></svg><i></i></span> Orbital<span class="pay">Pay</span></div>
+    <div class="head" id="s1-head">Give an agent a wallet,<br/>and it can <span>drain it.</span></div>
+    <div class="sub" id="s1-sub">Autonomous payments without on-chain limits are a liability.</div>
+    <div class="cards">
+      <div class="card" id="s1-c1">
+        <div class="ico"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h12"/><path d="M8 8c-2.5 0-4 1.8-4 4s1.5 4 4 4c2.8 0 4.4-2.2 5.6-4"/><path d="M16 8c2.5 0 4 1.8 4 4s-1.5 4-4 4c-2.8 0-4.4-2.2-5.6-4"/></svg></div>
+        <div class="ok" data-ok><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+        <h3>No spend caps</h3>
+        <p>One prompt injection can move the entire balance in a single call.</p>
+      </div>
+      <div class="card" id="s1-c2">
+        <div class="ico"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5"/><path d="m22 8-5 5"/></svg></div>
+        <div class="ok" data-ok><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+        <h3>No allowlist</h3>
+        <p>Any address can be paid, including one the agent was tricked into.</p>
+      </div>
+      <div class="card" id="s1-c3">
+        <div class="ico"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg></div>
+        <div class="ok" data-ok><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+        <h3>No price proof</h3>
+        <p>FX rates stay off-chain, so nobody can audit what the agent paid.</p>
+      </div>
+    </div>
+    <div class="banner" id="s1-banner">
+      <div class="shield"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></div>
+      <div>
+        <b>OrbitalPay moves every guardrail on-chain — enforced by code, not policy.</b>
+        <span>Spend caps · merchant allowlist · dual-oracle FX proof · passkey authority</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= S2 ARCHITECTURE ================= -->
+  <section class="scene bg-dark" id="s2">
+    <div class="grid-lines dark"></div>
+    <div class="blob" style="width:700px;height:700px;right:-160px;top:-200px;background:#4f46e5;opacity:.28"></div>
+    <div class="blob" style="width:600px;height:600px;left:260px;bottom:-280px;background:#0ea5e9;opacity:.16"></div>
+    <div class="chapter dark" id="s2-chapter"><span class="dot"></span> 02 · How it works</div>
+    <div class="wm dark" id="s2-wm"><span class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M10.4 21.9a10 10 0 0 0 9.941-15.416"/><path d="M13.5 2.1a10 10 0 0 0-9.841 15.416"/></svg><i></i></span> Orbital<span class="pay">Pay</span></div>
+
+    <div class="left">
+      <h2 id="s2-h">Passkey <span>authority.</span><br/>On-chain <span>guardrails.</span></h2>
+      <div class="lead" id="s2-lead">Two contracts sit between the agent and the money. Nothing moves unless both say yes.</div>
+      <div class="bullet" id="s2-b1">
+        <div class="bi" style="background:linear-gradient(135deg,#4f46e5,#7c3aed)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></div>
+        <div><b>Passkey = account authority</b><span>WebAuthn P-256 assertion on every payment, withdrawal and admin change. The relayer only pays fees.</span></div>
+      </div>
+      <div class="bullet" id="s2-b2">
+        <div class="bi" style="background:linear-gradient(135deg,#059669,#10b981)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg></div>
+        <div><b>PriceGuard — oracle median</b><span>Two sources per pair, medianized on-chain. 1h freshness window, 2% max deviation.</span></div>
+      </div>
+      <div class="bullet" id="s2-b3">
+        <div class="bi" style="background:linear-gradient(135deg,#0284c7,#38bdf8)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <div><b>PolicySigner — spend policy</b><span>$50 per transaction, $200 daily limit, allowlisted merchants only.</span></div>
+      </div>
+    </div>
+
+    <div class="diagram" id="s2-diagram">
+      <svg class="lines" width="1210" height="880" viewBox="0 0 1210 880">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/></marker>
+        </defs>
+        <!-- agent -> smart account -->
+        <path id="l-agent" d="M 210 440 L 380 440" stroke="#64748b" stroke-width="2.2" fill="none" marker-end="url(#arr)"/>
+        <!-- passkey -> smart account -->
+        <path id="l-passkey" d="M 520 120 L 520 300" stroke="#818cf8" stroke-width="2.4" fill="none" marker-end="url(#arr)" stroke-dasharray="6 7"/>
+        <!-- smart -> priceguard -->
+        <path id="l-price" d="M 760 360 L 900 250" stroke="#64748b" stroke-width="2.2" fill="none" marker-end="url(#arr)"/>
+        <!-- smart -> policysigner -->
+        <path id="l-policy" d="M 760 520 L 900 620" stroke="#64748b" stroke-width="2.2" fill="none" marker-end="url(#arr)"/>
+        <!-- smart -> token -->
+        <path id="l-token" d="M 560 610 L 560 700" stroke="#64748b" stroke-width="2.2" fill="none" marker-end="url(#arr)"/>
+      </svg>
+
+      <div class="node" id="n-agent" style="left:0;top:384px;width:220px;text-align:center;padding:22px 16px">
+        <div class="nt" style="justify-content:center">AI agent</div>
+        <div class="ns">x402 client</div>
+      </div>
+
+      <div class="node" id="n-passkey" style="left:330px;top:40px;width:380px;border-color:rgba(129,140,248,.55);background:linear-gradient(160deg,rgba(49,46,129,.55),rgba(15,23,42,.92))">
+        <div class="nt">Passkey · WebAuthn P-256</div>
+        <div class="ns">Touch ID / Face ID or agent key — signs every intent</div>
+      </div>
+
+      <div class="node core" id="n-smart" style="left:380px;top:310px;width:380px">
+        <div class="nt">SmartAccount <span style="font-size:16px;color:#a5b4fc;font-weight:600;margin-left:auto">Soroban</span></div>
+        <div class="ns">Passkey authority · single-use nonce · <span class="mono" style="color:#c7d2fe">__check_auth</span></div>
+        <span class="tag mono">CBFQXT35…ZVB6WE</span>
+      </div>
+
+      <div class="node" id="n-price" style="left:900px;top:140px;width:300px">
+        <div class="nt">PriceGuard</div>
+        <div class="ns">Dual-source median · freshness 1h · max deviation 2%</div>
+        <span class="tag mono">CARKGUD6…SXNL</span>
+      </div>
+
+      <div class="node" id="n-policy" style="left:900px;top:560px;width:300px">
+        <div class="nt">PolicySigner</div>
+        <div class="ns">$50 per-tx cap · $200 daily · allowlisted merchants</div>
+        <span class="tag mono">CD2XRR2F…YNQCX</span>
+      </div>
+
+      <div class="node" id="n-token" style="left:380px;top:700px;width:380px;text-align:center;padding:20px">
+        <div class="nt" style="justify-content:center">USDC / EURC · Stellar Asset Contracts</div>
+        <div class="ns">Merchant payout → MTN MoMo · M-Pesa (SEP-24/31 simulator)</div>
+      </div>
+
+      <div class="lbl" id="lbl-verify" style="left:806px;top:280px">verify_rate()</div>
+      <div class="lbl" id="lbl-validate" style="left:800px;top:560px">validate_and_record()</div>
+      <div class="lbl" id="lbl-exec" style="left:640px;top:646px">execute_payment()</div>
+
+      <div class="pulse" id="p1"></div>
+      <div class="pulse" id="p2"></div>
+      <div class="pulse green" id="p3"></div>
+      <div class="pulse green" id="p4"></div>
+    </div>
+  </section>
+
+  <!-- ================= S3 TOUR ================= -->
+  <section class="scene bg-light" id="s3">
+    <div class="grid-lines"></div>
+    <div class="blob" style="width:720px;height:720px;left:-240px;top:-280px;background:#818cf8;opacity:.30"></div>
+    <div class="blob" style="width:640px;height:640px;right:-200px;bottom:-260px;background:#38bdf8;opacity:.20"></div>
+    <div class="chapter light" id="s3-chapter"><span class="dot"></span> 03 · Live on Stellar Testnet</div>
+    <div class="wm light" id="s3-wm"><span class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M10.4 21.9a10 10 0 0 0 9.941-15.416"/><path d="M13.5 2.1a10 10 0 0 0-9.841 15.416"/></svg><i></i></span> Orbital<span class="pay">Pay</span></div>
+
+    <div class="browser" id="s3-browser" style="left:72px;top:150px;width:1150px;height:700px">
+      <div class="bar"><i style="background:#f87171"></i><i style="background:#fbbf24"></i><i style="background:#34d399"></i><span class="url mono" id="s3-url">localhost:3000</span></div>
+      <div class="view">
+        <div class="shot" id="s3-shot0"><img src="../shots/01-landing.png" alt=""/></div>
+        <div class="shot" id="s3-shot1"><img src="../shots/02-user-top.png" alt=""/></div>
+        <div class="shot" id="s3-shot2"><img src="../shots/03-guardrails.png" alt=""/></div>
+        <div class="shot" id="s3-shot3"><img src="../shots/04-agent-idle.png" alt=""/></div>
+        <div class="shot" id="s3-shot4"><img src="../shots/05-agent-running.png" alt=""/></div>
+        <div class="shot" id="s3-shot5"><img src="../shots/06-agent-done.png" alt=""/></div>
+        <div class="shot" id="s3-shot6"><img src="../shots/07-receipt.png" alt=""/></div>
+      </div>
+    </div>
+
+    <div class="side" id="s3-side" style="left:1270px;width:580px">
+      <h2 id="s3-h2">Run the <span>agent.</span><br/>Watch it settle.</h2>
+      <div class="lead" id="s3-lead">The dashboard is live on Testnet — real balances, real oracle reads, real transactions.</div>
+      <div class="callout indigo" id="s3-c1"><div class="ci"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg></div><div><b>Live oracle ticker</b><span>Reflector on-chain + FX references, refreshed on-chain</span></div></div>
+      <div class="callout indigo" id="s3-c2"><div class="ci"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div><div><b>Real Testnet treasury</b><span>USDC and EURC held by the passkey SmartAccount</span></div></div>
+      <div class="callout green" id="s3-c3"><div class="ci"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></div><div><b>Guardrails on-chain</b><span>$50 per-tx cap · $200 daily · 2% deviation · 1h freshness</span></div></div>
+      <div class="callout sky" id="s3-c4"><div class="ci"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></div><div><b>402 → Oracle → Policy → Settle</b><span>Five on-chain steps, one passkey signature</span></div></div>
+      <div class="callout green" id="s3-c5"><div class="ci"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></div><div><b>Settled + paid out</b><span>USDC on Soroban, UGX 79,503 to MTN MoMo (simulated)</span></div></div>
+    </div>
+  </section>
+
+  <!-- ================= S4 GUARDRAILS ================= -->
+  <section class="scene bg-light" id="s4">
+    <div class="grid-lines"></div>
+    <div class="blob" style="width:720px;height:720px;left:-240px;top:-280px;background:#fb7185;opacity:.22"></div>
+    <div class="blob" style="width:640px;height:640px;right:-200px;bottom:-260px;background:#818cf8;opacity:.24"></div>
+    <div class="chapter light" id="s4-chapter"><span class="dot"></span> 04 · Guardrails in action</div>
+    <div class="wm light" id="s4-wm"><span class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M10.4 21.9a10 10 0 0 0 9.941-15.416"/><path d="M13.5 2.1a10 10 0 0 0-9.841 15.416"/></svg><i></i></span> Orbital<span class="pay">Pay</span></div>
+
+    <div class="browser" id="s4-browser" style="left:72px;top:150px;width:1150px;height:700px">
+      <div class="bar"><i style="background:#f87171"></i><i style="background:#fbbf24"></i><i style="background:#34d399"></i><span class="url mono" id="s4-url">localhost:3000/user</span></div>
+      <div class="view">
+        <div class="shot" id="s4-shot0"><img src="../shots/08-policy-block.png" alt=""/></div>
+        <div class="shot" id="s4-shot1"><img src="../shots/09-stale-block.png" alt=""/></div>
+        <div class="shot" id="s4-shot2"><img src="../shots/10-ledger.png" alt=""/></div>
+      </div>
+    </div>
+
+    <div class="side" id="s4-side" style="left:1270px;width:580px">
+      <h2 id="s4-h2">Try to <span>break it.</span><br/>The chain says no.</h2>
+      <div class="lead" id="s4-lead">Guardrail failures are on-chain audit events: the transaction succeeds, the payment does not.</div>
+      <div class="callout red" id="s4-c1"><div class="ci"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></div><div><b>$120 checkout vs $50 cap</b><span>Attempted against the per-transaction limit</span></div></div>
+      <div class="callout red" id="s4-c2"><div class="ci"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></div><div><b>Blocked on-chain · code 1005</b><span>PaymentBlocked event · ExceedsTxCap · nonce unchanged</span></div></div>
+      <div class="callout amber" id="s4-c3"><div class="ci"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div><div><b>EURC/UGX feed aged past 1h</b><span>Simulated stale-oracle attack on the freshness window</span></div></div>
+      <div class="callout amber" id="s4-c4"><div class="ci"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></div><div><b>PriceGuard stops it first · 2003</b><span>ErrStaleOracle — PolicySigner and settlement never run</span></div></div>
+      <div class="callout indigo" id="s4-c5"><div class="ci"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div><div><b>Every action is in the live ledger</b><span>Payments, blocks, payouts and passkey changes with tx hashes</span></div></div>
+    </div>
+  </section>
+
+  <!-- ================= S5 X402 ================= -->
+  <section class="scene bg-light" id="s5">
+    <div class="grid-lines"></div>
+    <div class="blob" style="width:720px;height:720px;left:-240px;top:-280px;background:#818cf8;opacity:.28"></div>
+    <div class="blob" style="width:640px;height:640px;right:-200px;bottom:-260px;background:#34d399;opacity:.18"></div>
+    <div class="chapter light" id="s5-chapter"><span class="dot"></span> 05 · x402 &amp; merchants</div>
+    <div class="wm light" id="s5-wm"><span class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M10.4 21.9a10 10 0 0 0 9.941-15.416"/><path d="M13.5 2.1a10 10 0 0 0-9.841 15.416"/></svg><i></i></span> Orbital<span class="pay">Pay</span></div>
+
+    <!-- 5a merchant portal -->
+    <div class="browser" id="s5-browser" style="left:72px;top:150px;width:1150px;height:700px">
+      <div class="bar"><i style="background:#f87171"></i><i style="background:#fbbf24"></i><i style="background:#34d399"></i><span class="url mono" id="s5-url">localhost:3000/merchant</span></div>
+      <div class="view">
+        <div class="shot" id="s5-shot0"><img src="../shots/11-merchant.png" alt=""/></div>
+        <div class="shot" id="s5-shot1"><img src="../shots/13-pay.png" alt=""/></div>
+      </div>
+    </div>
+    <div class="side" id="s5-side" style="left:1270px;width:580px">
+      <h2 id="s5-h2">Every invoice is a <span>402.</span></h2>
+      <div class="lead" id="s5-lead">Merchants issue x402 invoices and share a public checkout link — any x402 client can pay.</div>
+      <div class="callout indigo" id="s5-c1"><div class="ci"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></div><div><b>Merchant portal</b><span>KPIs, settlement volume, invoices and API logs</span></div></div>
+      <div class="callout sky" id="s5-c2"><div class="ci"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></div><div><b>Public checkout link</b><span>/pay/&lt;id&gt; — endpoint URL, curl, and exact-scheme JSON</span></div></div>
+      <div class="callout green" id="s5-c3"><div class="ci"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div><div><b>Official @x402/fetch client</b><span>PAYMENT-SIGNATURE verified + settled by our facilitator</span></div></div>
+      <div class="callout green" id="s5-c4"><div class="ci"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><div><b>SmartAccount pays x402 itself</b><span>Custom account __check_auth runs both guardrails on-chain</span></div></div>
+    </div>
+
+    <!-- 5b protocol panel -->
+    <div class="proto" id="s5-proto">
+      <h2>Real <span>x402 v2 exact scheme</span> — settled on Stellar Testnet</h2>
+      <div class="sub">Wire-compatible with the official <span class="mono">@x402/stellar</span> + <span class="mono">@x402/fetch</span> packages. No custom proof format.</div>
+      <div class="steps">
+        <div class="step" id="s5-st1"><div class="k">Step 1</div><b>402 Payment Required</b><span>PAYMENT-REQUIRED header carries the exact-scheme offer: asset, amount, payTo</span></div>
+        <div class="arrow"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></div>
+        <div class="step" id="s5-st2"><div class="k">Step 2</div><b>PAYMENT-SIGNATURE</b><span>Client signs a Soroban USDC transfer — the payer key never leaves the client</span></div>
+        <div class="arrow"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></div>
+        <div class="step" id="s5-st3"><div class="k">Step 3</div><b>200 OK + PAYMENT-RESPONSE</b><span>Facilitator verifies and settles the transfer; the resource is released</span></div>
+      </div>
+      <div class="term mono">
+        <div class="ln" id="s5-ln0"><span class="dim">$</span><span class="cmd">npm run verify:e2e</span></div>
+        <div class="ln" id="s5-ln1"><span class="ok">✓</span><span>Official x402 client paid the invoice (200 OK)</span><span class="dim">tx f576f1e1…7b6b51</span></div>
+        <div class="ln" id="s5-ln2"><span class="ok">✓</span><span>x402 paid from the passkey SmartAccount via <span class="hl">__check_auth</span></span><span class="dim">tx 6741e516…9addc8</span></div>
+        <div class="ln" id="s5-ln3"><span class="ok">✓</span><span>x402 transfer above the $50 cap is blocked on-chain by PolicySigner</span><span class="dim">HostError: Error(Auth, InvalidAction)</span></div>
+      </div>
+      <div class="badgeRow">
+        <div class="pbadge" id="s5-b1">x402 v2 · exact</div>
+        <div class="pbadge" id="s5-b2">self-hosted facilitator · @x402/stellar</div>
+        <div class="pbadge" id="s5-b3">payer = contract CBFQXT35…ZVB6WE</div>
+        <div class="pbadge" id="s5-b4">policy enforced inside __check_auth</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= S6 TECH ================= -->
+  <section class="scene bg-dark" id="s6">
+    <div class="grid-lines dark"></div>
+    <div class="blob" style="width:760px;height:760px;left:-220px;top:-260px;background:#4f46e5;opacity:.30"></div>
+    <div class="blob" style="width:640px;height:640px;right:-200px;bottom:-240px;background:#0ea5e9;opacity:.20"></div>
+    <div class="chapter dark" id="s6-chapter"><span class="dot"></span> 06 · Built for Stellar Hacks: Full Orbit</div>
+    <div class="head">
+      <h2 id="s6-h2">Built on <span>Stellar.</span><br/>Proven on <span>Testnet.</span></h2>
+      <p id="s6-p">Every hackathon primitive, wired into one working product.</p>
+    </div>
+    <div class="chips" id="s6-chips">
+      <div class="tchip"><div class="ti" style="background:linear-gradient(135deg,#4f46e5,#7c3aed)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20"/><path d="M12 2a15 15 0 0 0 0 20"/></svg></div><div><b>Stellar Testnet</b><span>Live contracts, balances and transactions</span></div></div>
+      <div class="tchip"><div class="ti" style="background:linear-gradient(135deg,#0f766e,#10b981)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6"/><path d="m16 6 6 6-6 6"/><path d="m14 4-4 16"/></svg></div><div><b>Soroban smart contracts</b><span>4 contracts in Rust · 25 unit tests</span></div></div>
+      <div class="tchip"><div class="ti" style="background:linear-gradient(135deg,#4338ca,#6366f1)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></div><div><b>WebAuthn passkeys</b><span>P-256 assertions · secp256r1 on Soroban</span></div></div>
+      <div class="tchip"><div class="ti" style="background:linear-gradient(135deg,#0284c7,#38bdf8)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></div><div><b>x402 v2 exact scheme</b><span>@x402/stellar + @x402/fetch · real settlement</span></div></div>
+      <div class="tchip"><div class="ti" style="background:linear-gradient(135deg,#7c3aed,#a78bfa)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><div><b>Custom account __check_auth</b><span>SmartAccount pays x402 itself, with policy</span></div></div>
+      <div class="tchip"><div class="ti" style="background:linear-gradient(135deg,#059669,#34d399)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg></div><div><b>Reflector oracles</b><span>On-chain SEP-40 reads + FX references</span></div></div>
+      <div class="tchip"><div class="ti" style="background:linear-gradient(135deg,#d97706,#f59e0b)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></div><div><b>SEP-24 / SEP-31 payout flow</b><span>Simulator, clearly labelled · USDC leg on-chain</span></div></div>
+      <div class="tchip"><div class="ti" style="background:linear-gradient(135deg,#0369a1,#0ea5e9)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/><path d="M15.5 9.5c-.6-1-1.9-1.5-3.5-1.5-1.8 0-3 .8-3 2s1.2 1.7 3 2 3 .8 3 2-1.2 2-3 2c-1.6 0-2.9-.5-3.5-1.5"/></svg></div><div><b>USDC / EURC · Stellar Asset Contracts</b><span>Real Testnet balances and transfers</span></div></div>
+      <div class="tchip"><div class="ti" style="background:linear-gradient(135deg,#be185d,#f43f5e)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/></svg></div><div><b>CCTP-style bridge</b><span>Simulated burn + real Stellar deposit</span></div></div>
+      <div class="tchip"><div class="ti" style="background:linear-gradient(135deg,#334155,#64748b)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg></div><div><b>Next.js 15 · TypeScript · Tailwind</b><span>One repo: contracts, web app, scripts, docs</span></div></div>
+    </div>
+
+    <div class="proof" id="s6-proof">
+      <div class="pt"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg> On-chain proof · Stellar Testnet</div>
+      <div class="stat" style="margin-top:22px">
+        <div><b>25</b><span>contract tests</span></div>
+        <div><b>13</b><span>passkey tests</span></div>
+        <div><b>28/28</b><span>E2E checks</span></div>
+      </div>
+      <div class="row" id="s6-r1"><span>SmartAccount</span><b class="mono">CBFQXT35…ZVB6WE</b></div>
+      <div class="row" id="s6-r2"><span>PolicySigner</span><b class="mono">CD2XRR2F…YNQCX</b></div>
+      <div class="row" id="s6-r3"><span>PriceGuard</span><b class="mono">CARKGUD6…SXNL</b></div>
+      <div class="row" id="s6-r4"><span>X402Escrow</span><b class="mono">CDPJ4Q6H…MU7E</b></div>
+      <div class="row" id="s6-r5"><span>Happy payment tx</span><b class="mono">ff422d2e…0bad</b></div>
+      <div class="row" id="s6-r6"><span>Policy block · stale oracle</span><b class="mono">ba2d5210… · 26c25aff…</b></div>
+      <div class="repo" id="s6-repo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg> github.com/mimimoneydev/orbitalpay · live demo · npm run judge:setup</div>
+    </div>
+  </section>
+
+  <!-- ================= S7 OUTRO ================= -->
+  <section class="scene bg-dark" id="s7">
+    <div class="grid-lines dark"></div>
+    <div class="blob" style="width:820px;height:820px;left:50%;top:50%;margin:-410px 0 0 -410px;background:#4f46e5;opacity:.30"></div>
+    <div class="blob" style="width:520px;height:520px;right:120px;bottom:-160px;background:#10b981;opacity:.18"></div>
+    <div class="center">
+      <div class="logoWrap" id="s7-logoWrap">
+        <div class="logo" id="s7-logo">
+          <svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M10.4 21.9a10 10 0 0 0 9.941-15.416"/><path d="M13.5 2.1a10 10 0 0 0-9.841 15.416"/></svg>
+          <i></i>
+        </div>
+        <div class="word">Orbital<span>Pay</span></div>
+      </div>
+      <div class="tagline" id="s7-tag">Agent payments, <b>within limits.</b></div>
+      <div class="links" id="s7-links">
+        <div class="link"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20"/><path d="M12 2a15 15 0 0 0 0 20"/></svg> <span>Live demo</span> wbapp-xu0l…app.workbuddy.cc</div>
+        <div class="link"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg> <span>Source</span> github.com/mimimoneydev/orbitalpay</div>
+      </div>
+      <div class="fine" id="s7-fine">Built for Stellar Hacks: Full Orbit · 2026 · Stellar Testnet demo, not audited</div>
+    </div>
+    <div class="fadeblack" id="s7-fade"></div>
+  </section>
+
+  <div id="caption"></div>
+  <div id="flash"></div>
+</div>
+
+<script src="timeline.js"></script>
+<script>
+const TL = window.__TIMELINE__;
+const SCENES = TL.scenes;
+const byId = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const seg = (t, a, d) => clamp((t - a) / d);
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeIn = (x) => Math.pow(clamp(x), 3);
+const easeInOut = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const lerp = (a, b, p) => a + (b - a) * p;
+
+/** fade + slide an element in at `a` over `d`, optional fade out at `outA`. */
+function show(el, t, a, d = 0.55, opts = {}) {
+  if (!el) return;
+  const { dy = 26, dx = 0, outA = null, outD = 0.4, minO = 0 } = opts;
+  const p = easeOut(seg(t, a, d));
+  let o = p;
+  if (outA !== null) o *= 1 - easeInOut(seg(t, outA, outD));
+  o = Math.max(o, minO);
+  el.style.opacity = o.toFixed(3);
+  el.style.transform = `translate(${((1 - p) * dx).toFixed(2)}px, ${((1 - p) * dy).toFixed(2)}px)`;
+  el.style.visibility = o <= 0.001 ? 'hidden' : 'visible';
+  el.style.display = o <= 0.001 ? 'none' : '';
+}
+function sceneFade(root, t, start, end) {
+  const fin = easeOut(seg(t, start, 0.5));
+  const fout = 1 - easeIn(seg(t, end - 0.4, 0.4));
+  const o = Math.min(fin, fout);
+  root.style.opacity = o.toFixed(3);
+  root.style.visibility = o <= 0.001 ? 'hidden' : 'visible';
+  return o;
+}
+/** Ken Burns layer for a screenshot: fades in at a, out at b; scale from s0 to s1. */
+function shot(layer, t, a, b, s0 = 1.02, s1 = 1.08, ox = 50, oy = 30) {
+  const img = layer.querySelector('img');
+  const fin = easeOut(seg(t, a, 0.55));
+  const fout = 1 - easeInOut(seg(t, b - 0.45, 0.45));
+  const o = Math.min(fin, fout);
+  layer.style.opacity = o.toFixed(3);
+  layer.style.visibility = o <= 0.001 ? 'hidden' : 'visible';
+  layer.style.zIndex = o > 0.5 ? 2 : 1;
+  const p = easeInOut(seg(t, a, b - a));
+  img.style.transform = `scale(${lerp(s0, s1, p).toFixed(4)})`;
+  img.style.objectPosition = `${ox}% ${oy}%`;
+  img.style.transformOrigin = `${ox}% ${oy}%`;
+  return o;
+}
+function captionAt(t) {
+  const cap = byId('caption');
+  const c = TL.captions.find((c) => t >= c.t0 - 0.08 && t <= c.t1 + 0.12);
+  if (!c) { cap.style.opacity = '0'; return; }
+  if (cap.dataset.text !== c.text) { cap.textContent = c.text; cap.dataset.text = c.text; }
+  const o = Math.min(easeOut(seg(t, c.t0 - 0.08, 0.16)), 1 - easeIn(seg(t, c.t1, 0.12)));
+  cap.style.opacity = o.toFixed(3);
+}
+
+/* ---------------- intro orbits ---------------- */
+const RINGS = [
+  { a: 760, b: 250, tilt: -16, dur: 46, dots: [{ ph: 0.4, r: 9, c: '#818cf8', glow: '#6366f1' }, { ph: 2.6, r: 6, c: '#38bdf8', glow: '#0ea5e9' }] },
+  { a: 900, b: 320, tilt: 14, dur: 64, dots: [{ ph: 1.2, r: 7, c: '#a78bfa', glow: '#8b5cf6' }, { ph: 4.0, r: 10, c: '#34d399', glow: '#10b981' }] },
+  { a: 1040, b: 400, tilt: -8, dur: 84, dots: [{ ph: 2.1, r: 6, c: '#c4b5fd', glow: '#8b5cf6' }, { ph: 5.2, r: 8, c: '#818cf8', glow: '#6366f1' }] },
+];
+(function initOrbits() {
+  const host = byId('s0-rings');
+  RINGS.forEach((ring, i) => {
+    const el = document.createElement('div');
+    el.className = 'ring';
+    el.style.width = `${ring.a * 2}px`;
+    el.style.height = `${ring.b * 2}px`;
+    el.style.margin = `${-ring.b}px 0 0 ${-ring.a}px`;
+    el.style.transform = `rotate(${ring.tilt}deg)`;
+    host.appendChild(el);
+    ring.dots.forEach((d) => {
+      const p = document.createElement('div');
+      p.className = 'planet';
+      p.style.width = p.style.height = `${d.r * 2}px`;
+      p.style.background = d.c;
+      p.style.boxShadow = `0 0 ${d.r * 4}px ${d.glow}`;
+      host.appendChild(p);
+      d.el = p;
+    });
+  });
+})();
+function orbitPos(ring, theta) {
+  const phi = (ring.tilt * Math.PI) / 180;
+  const x = ring.a * Math.cos(theta), y = ring.b * Math.sin(theta);
+  return [960 + x * Math.cos(phi) - y * Math.sin(phi), 540 + x * Math.sin(phi) + y * Math.cos(phi)];
+}
+
+/* ---------------- scenes ---------------- */
+function renderS0(t) {
+  const l = t;
+  const core = byId('s0-core');
+  core.style.transform = `translate(-50%,-50%) scale(${(1 + 0.06 * Math.sin(l * 0.5)).toFixed(4)})`;
+  core.style.opacity = easeOut(seg(l, 0.1, 1.6)).toFixed(3);
+  RINGS.forEach((ring, i) => {
+    ring.dots.forEach((d, j) => {
+      const theta = d.ph + (l / ring.dur) * Math.PI * 2;
+      const [x, y] = orbitPos(ring, theta);
+      d.el.style.transform = `translate(${(x - d.r).toFixed(1)}px, ${(y - d.r).toFixed(1)}px)`;
+      d.el.style.opacity = easeOut(seg(l, 0.5 + i * 0.3 + j * 0.2, 1.4)).toFixed(3);
+    });
+  });
+  const logo = byId('s0-logo');
+  const lp = easeOut(seg(l, 0.25, 0.9));
+  logo.style.transform = `scale(${lerp(0.55, 1, lp).toFixed(4)}) rotate(${lerp(-14, 0, lp).toFixed(2)}deg)`;
+  logo.style.opacity = lp.toFixed(3);
+  const word = byId('s0-word');
+  const wp = easeOut(seg(l, 0.75, 0.8));
+  word.style.opacity = wp.toFixed(3);
+  word.style.transform = `translateX(${((1 - wp) * -36).toFixed(2)}px)`;
+  show(byId('s0-kicker'), l, 1.15, 0.7, { dy: 14 });
+  show(byId('s0-tagline'), l, 2.7, 0.8, { dy: 22 });
+  show(byId('s0-chip'), l, 5.1, 0.7, { dy: 16 });
+  // subtle camera push on the whole composition
+  const wrap = byId('s0');
+  wrap.style.transform = `scale(${(1 + 0.035 * easeInOut(seg(l, 0, 12.9))).toFixed(4)})`;
+}
+
+function renderS1(t, S) {
+  const l = t - S.start;
+  show(byId('s1-head'), l, 0.25, 0.7, { dy: 34 });
+  show(byId('s1-sub'), l, 1.0, 0.6, { dy: 18 });
+  const cards = ['s1-c1', 's1-c2', 's1-c3'];
+  const at = [1.7, 4.6, 7.5];
+  cards.forEach((id, i) => {
+    const el = byId(id);
+    show(el, l, at[i], 0.6, { dy: 46 });
+    const ok = el.querySelector('[data-ok]');
+    const p = easeOut(seg(l, 10.3 + i * 0.35, 0.5));
+    ok.style.opacity = p.toFixed(3);
+    ok.style.transform = `scale(${lerp(0.5, 1, p).toFixed(3)})`;
+    // card tint shifts from rose to neutral once the banner lands
+    el.style.borderColor = `rgba(${Math.round(lerp(244, 52, p))}, ${Math.round(lerp(63, 211, p))}, ${Math.round(lerp(94, 153, p))}, ${lerp(0.3, 0.42, p).toFixed(3)})`;
+  });
+  show(byId('s1-banner'), l, 9.9, 0.65, { dy: 30 });
+}
+
+function renderS2(t, S) {
+  const l = t - S.start;
+  show(byId('s2-h'), l, 0.25, 0.7, { dy: 30 });
+  show(byId('s2-lead'), l, 0.9, 0.6, { dy: 16 });
+  show(byId('s2-b1'), l, 1.5, 0.55, { dx: -30, dy: 0 });
+  show(byId('s2-b2'), l, 7.6, 0.55, { dx: -30, dy: 0 });
+  show(byId('s2-b3'), l, 13.4, 0.55, { dx: -30, dy: 0 });
+
+  // nodes
+  show(byId('n-agent'), l, 0.6, 0.5, { dy: 14 });
+  show(byId('n-smart'), l, 1.0, 0.6, { dy: 16 });
+  show(byId('n-passkey'), l, 1.6, 0.55, { dy: -16 });
+  show(byId('n-price'), l, 7.2, 0.55, { dy: -14 });
+  show(byId('n-policy'), l, 12.8, 0.55, { dy: 14 });
+  show(byId('n-token'), l, 3.6, 0.55, { dy: 14 });
+  show(byId('lbl-verify'), l, 8.0, 0.4, { dy: 0 });
+  show(byId('lbl-validate'), l, 13.4, 0.4, { dy: 0 });
+  show(byId('lbl-exec'), l, 4.0, 0.4, { dy: 0 });
+
+  // highlight glow on PriceGuard (t ~ 7.5-12.5) and PolicySigner (t ~ 13-19.5)
+  const glow = (id, a, b) => {
+    const el = byId(id);
+    const p = Math.min(easeOut(seg(l, a, 0.4)), 1 - easeInOut(seg(l, b - 0.4, 0.4)));
+    el.classList.toggle('hl', p > 0.5);
+    el.style.transform = `scale(${(1 + 0.025 * p).toFixed(4)})`;
+  };
+  glow('n-price', 7.4, 12.6);
+  glow('n-policy', 12.9, 19.8);
+  glow('n-passkey', 1.5, 6.5);
+  glow('n-smart', 3.8, 7.4);
+  glow('n-smart', 19.5, 22.4);
+
+  // pulses along edges
+  const pulse = (id, a, dur, from, to, path = 'straight') => {
+    const el = byId(id);
+    const p = seg(l, a, dur);
+    if (p <= 0 || p >= 1) { el.style.opacity = '0'; return; }
+    let x, y;
+    if (path === 'straight') { x = lerp(from[0], to[0], p); y = lerp(from[1], to[1], p); }
+    el.style.opacity = Math.min(1, Math.sin(p * Math.PI) * 2.2).toFixed(3);
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  };
+  // diagram-local coordinates (1210x880)
+  pulse('p1', 4.2, 1.1, [560, 640], [560, 700]);          // smart -> token (execute_payment)
+  pulse('p3', 8.0, 1.3, [760, 360], [900, 250]);          // smart -> priceguard
+  pulse('p4', 13.4, 1.3, [760, 520], [900, 620]);         // smart -> policysigner
+  pulse('p2', 1.8, 1.0, [520, 120], [520, 300]);          // passkey -> smart
+  pulse('p2', 10.4, 1.2, [520, 120], [520, 300]);         // passkey signs again
+  pulse('p2', 16.2, 1.2, [520, 120], [520, 300]);
+  pulse('p1', 17.4, 1.2, [560, 640], [560, 700]);
+}
+
+function renderS3(t, S) {
+  const l = t - S.start;
+  const b = byId('s3-browser');
+  show(b, l, 0.05, 0.6, { dy: 30 });
+  b.style.transform = `translateY(${(1 - easeOut(seg(l, 0.05, 0.6))) * 30}px) scale(${(1 + 0.012 * easeInOut(seg(l, 0, 29))).toFixed(4)})`;
+  const url = byId('s3-url');
+  const setUrl = (txt, from) => { if (l >= from) url.textContent = txt; };
+  setUrl('localhost:3000', 0);
+  setUrl('localhost:3000/user', 3.5);
+  setUrl('localhost:3000/user#guardrails', 7.3);
+  setUrl('localhost:3000/user#agent-console', 12.4);
+  setUrl('localhost:3000/user', 23.9);
+
+  shot(byId('s3-shot0'), l, 0.15, 3.8, 1.0, 1.06, 50, 20);
+  shot(byId('s3-shot1'), l, 3.6, 7.6, 1.06, 1.0, 50, 15);
+  shot(byId('s3-shot2'), l, 7.4, 12.7, 1.0, 1.08, 62, 30);
+  shot(byId('s3-shot3'), l, 12.5, 14.4, 1.03, 1.05, 60, 40);
+  shot(byId('s3-shot4'), l, 14.2, 17.0, 1.04, 1.06, 60, 40);
+  shot(byId('s3-shot5'), l, 16.8, 24.3, 1.09, 1.02, 62, 40);
+  shot(byId('s3-shot6'), l, 24.1, 30.2, 1.05, 1.0, 50, 50);
+
+  show(byId('s3-h2'), l, 0.2, 0.7, { dy: 26 });
+  show(byId('s3-lead'), l, 0.9, 0.6, { dy: 16 });
+  show(byId('s3-c1'), l, 1.2, 0.5, { dx: 34, dy: 0, outA: 3.3, outD: 0.35 });
+  show(byId('s3-c2'), l, 3.8, 0.5, { dx: 34, dy: 0, outA: 7.1, outD: 0.35 });
+  show(byId('s3-c3'), l, 7.6, 0.5, { dx: 34, dy: 0, outA: 12.1, outD: 0.35 });
+  show(byId('s3-c4'), l, 12.7, 0.5, { dx: 34, dy: 0, outA: 20.1, outD: 0.35 });
+  show(byId('s3-c5'), l, 20.5, 0.5, { dx: 34, dy: 0 });
+}
+
+function renderS4(t, S) {
+  const l = t - S.start;
+  const b = byId('s4-browser');
+  show(b, l, 0.05, 0.6, { dy: 30 });
+  b.style.transform = `scale(${(1 + 0.012 * easeInOut(seg(l, 0, 18.5))).toFixed(4)})`;
+  const url = byId('s4-url');
+  if (l >= 0) url.textContent = 'localhost:3000/user';
+  shot(byId('s4-shot0'), l, 0.15, 8.7, 1.0, 1.09, 60, 45);
+  shot(byId('s4-shot1'), l, 8.5, 15.7, 1.04, 1.09, 60, 45);
+  shot(byId('s4-shot2'), l, 15.5, 19.4, 1.02, 1.0, 50, 30);
+
+  show(byId('s4-h2'), l, 0.2, 0.7, { dy: 26 });
+  show(byId('s4-lead'), l, 0.9, 0.6, { dy: 16 });
+  show(byId('s4-c1'), l, 1.9, 0.5, { dx: 34, dy: 0, outA: 5.0, outD: 0.35 });
+  show(byId('s4-c2'), l, 5.2, 0.5, { dx: 34, dy: 0, outA: 8.6, outD: 0.35 });
+  show(byId('s4-c3'), l, 9.1, 0.5, { dx: 34, dy: 0, outA: 12.3, outD: 0.35 });
+  show(byId('s4-c4'), l, 12.4, 0.5, { dx: 34, dy: 0, outA: 15.3, outD: 0.35 });
+  show(byId('s4-c5'), l, 15.6, 0.5, { dx: 34, dy: 0 });
+}
+
+function renderS5(t, S) {
+  const l = t - S.start;
+  // Part A (0 - 8.2): merchant portal + public checkout page, with side callouts.
+  const A_END = 8.0;
+  const b = byId('s5-browser');
+  const side = byId('s5-side');
+  show(b, l, 0.05, 0.6, { dy: 30, outA: A_END, outD: 0.45 });
+  b.style.transform = `translateY(${(1 - easeOut(seg(l, 0.05, 0.6))) * 30}px) scale(${(1 + 0.01 * easeInOut(seg(l, 0, 8.2))).toFixed(4)})`;
+  const url = byId('s5-url');
+  if (l >= 6.1) url.textContent = 'localhost:3000/pay/9d32b226…';
+  shot(byId('s5-shot0'), l, 0.15, 6.4, 1.0, 1.07, 50, 15);
+  shot(byId('s5-shot1'), l, 6.2, 8.4, 1.04, 1.0, 50, 20);
+
+  show(side, l, 0.1, 0.6, { dy: 24, outA: A_END, outD: 0.45 });
+  show(byId('s5-c1'), l, 0.9, 0.5, { dx: 34, dy: 0, outA: 6.0, outD: 0.3 });
+  show(byId('s5-c2'), l, 6.4, 0.5, { dx: 34, dy: 0, outA: 7.9, outD: 0.3 });
+
+  // Part B (8.0 - 25.0): protocol panel + terminal proof
+  const proto = byId('s5-proto');
+  show(proto, l, 8.0, 0.6, { dy: 40 });
+  const st = [[8.2, 10.0], [9.9, 11.8], [11.6, 13.9]];
+  ['s5-st1', 's5-st2', 's5-st3'].forEach((id, i) => {
+    const el = byId(id);
+    const p = easeOut(seg(l, 8.4 + i * 0.25, 0.5));
+    el.style.opacity = (0.3 + 0.7 * p).toFixed(3);
+    el.classList.toggle('on', l >= st[i][0] && l < st[i][1]);
+  });
+  const lns = [['s5-ln0', 13.3], ['s5-ln1', 13.9], ['s5-ln2', 15.2], ['s5-ln3', 21.0]];
+  lns.forEach(([id, at]) => show(byId(id), l, at, 0.45, { dy: 10 }));
+  ['s5-b1', 's5-b2', 's5-b3', 's5-b4'].forEach((id, i) => show(byId(id), l, 22.0 + i * 0.3, 0.4, { dy: 12 }));
+}
+
+function renderS6(t, S) {
+  const l = t - S.start;
+  show(byId('s6-h2'), l, 0.2, 0.7, { dy: 30 });
+  show(byId('s6-p'), l, 0.8, 0.55, { dy: 14 });
+  const chips = Array.from(byId('s6-chips').children);
+  const at = [0.7, 1.7, 3.6, 4.9, 6.2, 6.9, 8.1, 12.1, 13.6, 14.4];
+  chips.forEach((el, i) => show(el, l, at[i], 0.5, { dy: 24, dx: -14 }));
+  show(byId('s6-proof'), l, 15.6, 0.65, { dx: 40, dy: 0 });
+  const rows = ['s6-r1', 's6-r2', 's6-r3', 's6-r4', 's6-r5', 's6-r6'];
+  rows.forEach((id, i) => show(byId(id), l, 16.2 + i * 0.3, 0.4, { dy: 10 }));
+  show(byId('s6-repo'), l, 21.0, 0.55, { dy: 14 });
+}
+
+function renderS7(t, S) {
+  const l = t - S.start;
+  const lp = easeOut(seg(l, 0.1, 0.8));
+  const logo = byId('s7-logo');
+  logo.style.transform = `scale(${lerp(0.6, 1, lp).toFixed(4)})`;
+  logo.style.opacity = lp.toFixed(3);
+  const wrap = byId('s7-logoWrap');
+  wrap.style.opacity = lp.toFixed(3);
+  show(byId('s7-tag'), l, 0.8, 0.7, { dy: 22 });
+  show(byId('s7-links'), l, 1.9, 0.6, { dy: 18 });
+  show(byId('s7-fine'), l, 2.8, 0.6, { dy: 10 });
+  const fade = byId('s7-fade');
+  fade.style.opacity = easeInOut(seg(l, S.duration - 0.9, 0.85)).toFixed(3);
+}
+
+const RENDERERS = { s0_intro: renderS0, s1_problem: renderS1, s2_arch: renderS2, s3_tour: renderS3, s4_guards: renderS4, s5_x402: renderS5, s6_tech: renderS6, s7_outro: renderS7 };
+
+window.renderAt = function (t) {
+  const idx = SCENES.findIndex((s) => t >= s.start && t < s.end);
+  const active = idx === -1 ? SCENES.length - 1 : idx;
+  SCENES.forEach((S, i) => {
+    const root = byId(S.id.replace('_', '') ? `s${i}` : `s${i}`);
+    const near = t >= S.start - 0.45 && t <= S.end + 0.45;
+    if (!near) { root.style.opacity = '0'; root.style.visibility = 'hidden'; return; }
+    const o = sceneFade(root, t, S.start, S.end);
+    if (o > 0.001) RENDERERS[S.id](t, S);
+  });
+  captionAt(t);
+};
+
+window.__ready = (async () => {
+  await document.fonts.ready;
+  await Promise.all(Array.from(document.images).map((img) => (img.complete ? Promise.resolve() : new Promise((r) => { img.onload = r; img.onerror = r; }))));
+  window.renderAt(0);
+  return true;
+})();
+</script>
+</body>
+</html>

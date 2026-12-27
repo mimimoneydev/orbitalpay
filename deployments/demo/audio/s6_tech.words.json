@@ -1,0 +1,337 @@
+[
+ {
+  "offset": 0.1,
+  "duration": 0.276458,
+  "text": "Under"
+ },
+ {
+  "offset": 0.388458,
+  "duration": 0.060083,
+  "text": "the"
+ },
+ {
+  "offset": 0.460583,
+  "duration": 0.3245,
+  "text": "hood"
+ },
+ {
+  "offset": 1.217791,
+  "duration": 0.14425,
+  "text": "four"
+ },
+ {
+  "offset": 1.374041,
+  "duration": 0.228375,
+  "text": "Rust"
+ },
+ {
+  "offset": 1.614416,
+  "duration": 0.552875,
+  "text": "contracts"
+ },
+ {
+  "offset": 2.179333,
+  "duration": 0.108166,
+  "text": "on"
+ },
+ {
+  "offset": 2.2995,
+  "duration": 0.576916,
+  "text": "Soroban"
+ },
+ {
+  "offset": 3.188958,
+  "duration": 0.348541,
+  "text": "WebAuthn"
+ },
+ {
+  "offset": 3.5495,
+  "duration": 0.649041,
+  "text": "passkeys"
+ },
+ {
+  "offset": 4.402875,
+  "duration": 0.060083,
+  "text": "the"
+ },
+ {
+  "offset": 4.475,
+  "duration": 0.180291,
+  "text": "X"
+ },
+ {
+  "offset": 4.667291,
+  "duration": 0.552875,
+  "text": "four-oh-two"
+ },
+ {
+  "offset": 5.232208,
+  "duration": 0.396625,
+  "text": "exact"
+ },
+ {
+  "offset": 5.640875,
+  "duration": 0.384625,
+  "text": "scheme"
+ },
+ {
+  "offset": 6.325958,
+  "duration": 0.444708,
+  "text": "Reflector"
+ },
+ {
+  "offset": 6.782708,
+  "duration": 0.564916,
+  "text": "oracles"
+ },
+ {
+  "offset": 7.672125,
+  "duration": 0.180291,
+  "text": "S"
+ },
+ {
+  "offset": 7.9245,
+  "duration": 0.096166,
+  "text": "E"
+ },
+ {
+  "offset": 8.032708,
+  "duration": 0.216333,
+  "text": "P"
+ },
+ {
+  "offset": 8.261041,
+  "duration": 0.709125,
+  "text": "twenty-four"
+ },
+ {
+  "offset": 9.078375,
+  "duration": 0.096166,
+  "text": "and"
+ },
+ {
+  "offset": 9.186541,
+  "duration": 0.228375,
+  "text": "S"
+ },
+ {
+  "offset": 9.535083,
+  "duration": 0.120208,
+  "text": "E"
+ },
+ {
+  "offset": 9.667291,
+  "duration": 0.264416,
+  "text": "P"
+ },
+ {
+  "offset": 9.94375,
+  "duration": 0.46875,
+  "text": "thirty-one"
+ },
+ {
+  "offset": 10.4245,
+  "duration": 0.432708,
+  "text": "payout"
+ },
+ {
+  "offset": 10.86925,
+  "duration": 0.492791,
+  "text": "flows"
+ },
+ {
+  "offset": 11.602416,
+  "duration": 0.132208,
+  "text": "and"
+ },
+ {
+  "offset": 11.746625,
+  "duration": 0.14425,
+  "text": "U"
+ },
+ {
+  "offset": 11.902875,
+  "duration": 0.204333,
+  "text": "S"
+ },
+ {
+  "offset": 12.11925,
+  "duration": 0.16825,
+  "text": "D"
+ },
+ {
+  "offset": 12.2995,
+  "duration": 0.396625,
+  "text": "C"
+ },
+ {
+  "offset": 12.828375,
+  "duration": 0.14425,
+  "text": "and"
+ },
+ {
+  "offset": 13.008666,
+  "duration": 0.108166,
+  "text": "E"
+ },
+ {
+  "offset": 13.128833,
+  "duration": 0.14425,
+  "text": "U"
+ },
+ {
+  "offset": 13.285083,
+  "duration": 0.108166,
+  "text": "R"
+ },
+ {
+  "offset": 13.405291,
+  "duration": 0.216333,
+  "text": "C"
+ },
+ {
+  "offset": 13.633666,
+  "duration": 0.372583,
+  "text": "Stellar"
+ },
+ {
+  "offset": 14.01825,
+  "duration": 0.348541,
+  "text": "Asset"
+ },
+ {
+  "offset": 14.378833,
+  "duration": 0.76925,
+  "text": "Contracts"
+ },
+ {
+  "offset": 15.494708,
+  "duration": 0.540875,
+  "text": "Twenty-five"
+ },
+ {
+  "offset": 16.047583,
+  "duration": 0.576916,
+  "text": "contract"
+ },
+ {
+  "offset": 16.636541,
+  "duration": 0.264416,
+  "text": "tests"
+ },
+ {
+  "offset": 16.913,
+  "duration": 0.096166,
+  "text": "and"
+ },
+ {
+  "offset": 17.021166,
+  "duration": 0.432708,
+  "text": "twenty-eight"
+ },
+ {
+  "offset": 17.525958,
+  "duration": 0.420666,
+  "text": "end-to-end"
+ },
+ {
+  "offset": 17.958666,
+  "duration": 0.276458,
+  "text": "checks"
+ },
+ {
+  "offset": 18.247125,
+  "duration": 0.3245,
+  "text": "pass"
+ },
+ {
+  "offset": 18.583666,
+  "duration": 0.3125,
+  "text": "against"
+ },
+ {
+  "offset": 18.908166,
+  "duration": 0.276458,
+  "text": "live"
+ },
+ {
+  "offset": 19.196625,
+  "duration": 0.504791,
+  "text": "Testnet"
+ },
+ {
+  "offset": 20.05,
+  "duration": 0.516833,
+  "text": "Everything"
+ },
+ {
+  "offset": 20.578833,
+  "duration": 0.14425,
+  "text": "is"
+ },
+ {
+  "offset": 20.735083,
+  "duration": 0.252416,
+  "text": "open"
+ },
+ {
+  "offset": 20.9995,
+  "duration": 0.492791,
+  "text": "source"
+ },
+ {
+  "offset": 21.672583,
+  "duration": 0.108166,
+  "text": "with"
+ },
+ {
+  "offset": 21.792791,
+  "duration": 0.048083,
+  "text": "a"
+ },
+ {
+  "offset": 21.852875,
+  "duration": 0.408666,
+  "text": "live"
+ },
+ {
+  "offset": 22.273541,
+  "duration": 0.45675,
+  "text": "demo"
+ },
+ {
+  "offset": 22.802416,
+  "duration": 0.132208,
+  "text": "and"
+ },
+ {
+  "offset": 22.946625,
+  "duration": 0.204333,
+  "text": "every"
+ },
+ {
+  "offset": 23.163,
+  "duration": 0.721166,
+  "text": "transaction"
+ },
+ {
+  "offset": 23.896166,
+  "duration": 0.252416,
+  "text": "hash"
+ },
+ {
+  "offset": 24.160583,
+  "duration": 0.060083,
+  "text": "in"
+ },
+ {
+  "offset": 24.232708,
+  "duration": 0.084125,
+  "text": "the"
+ },
+ {
+  "offset": 24.328833,
+  "duration": 0.348541,
+  "text": "readme"
+ }
+]

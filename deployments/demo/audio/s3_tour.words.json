@@ -1,0 +1,402 @@
+[
+ {
+  "offset": 0.1,
+  "duration": 0.240375,
+  "text": "This"
+ },
+ {
+  "offset": 0.352416,
+  "duration": 0.096166,
+  "text": "is"
+ },
+ {
+  "offset": 0.460583,
+  "duration": 0.084125,
+  "text": "the"
+ },
+ {
+  "offset": 0.55675,
+  "duration": 0.336541,
+  "text": "live"
+ },
+ {
+  "offset": 0.905291,
+  "duration": 0.216333,
+  "text": "app"
+ },
+ {
+  "offset": 1.422125,
+  "duration": 0.240375,
+  "text": "running"
+ },
+ {
+  "offset": 1.6745,
+  "duration": 0.084125,
+  "text": "on"
+ },
+ {
+  "offset": 1.770666,
+  "duration": 0.3125,
+  "text": "Stellar"
+ },
+ {
+  "offset": 2.095208,
+  "duration": 0.528833,
+  "text": "Testnet"
+ },
+ {
+  "offset": 2.970666,
+  "duration": 0.16825,
+  "text": "The"
+ },
+ {
+  "offset": 3.150958,
+  "duration": 0.396625,
+  "text": "treasury"
+ },
+ {
+  "offset": 3.559625,
+  "duration": 0.348541,
+  "text": "holds"
+ },
+ {
+  "offset": 3.920208,
+  "duration": 0.252416,
+  "text": "real"
+ },
+ {
+  "offset": 4.184625,
+  "duration": 0.15625,
+  "text": "U"
+ },
+ {
+  "offset": 4.352875,
+  "duration": 0.204333,
+  "text": "S"
+ },
+ {
+  "offset": 4.56925,
+  "duration": 0.16825,
+  "text": "D"
+ },
+ {
+  "offset": 4.7495,
+  "duration": 0.348541,
+  "text": "C"
+ },
+ {
+  "offset": 5.170208,
+  "duration": 0.120208,
+  "text": "and"
+ },
+ {
+  "offset": 5.338458,
+  "duration": 0.108166,
+  "text": "E"
+ },
+ {
+  "offset": 5.458666,
+  "duration": 0.120208,
+  "text": "U"
+ },
+ {
+  "offset": 5.590875,
+  "duration": 0.096166,
+  "text": "R"
+ },
+ {
+  "offset": 5.699041,
+  "duration": 0.372583,
+  "text": "C"
+ },
+ {
+  "offset": 6.372125,
+  "duration": 0.132208,
+  "text": "with"
+ },
+ {
+  "offset": 6.516333,
+  "duration": 0.384625,
+  "text": "live"
+ },
+ {
+  "offset": 6.973083,
+  "duration": 0.360583,
+  "text": "oracle"
+ },
+ {
+  "offset": 7.345666,
+  "duration": 0.3245,
+  "text": "feeds"
+ },
+ {
+  "offset": 7.682208,
+  "duration": 0.14425,
+  "text": "from"
+ },
+ {
+  "offset": 7.838458,
+  "duration": 0.576916,
+  "text": "Reflector"
+ },
+ {
+  "offset": 8.4995,
+  "duration": 0.120208,
+  "text": "and"
+ },
+ {
+  "offset": 8.63175,
+  "duration": 0.504791,
+  "text": "independent"
+ },
+ {
+  "offset": 9.148541,
+  "duration": 0.3005,
+  "text": "FX"
+ },
+ {
+  "offset": 9.461041,
+  "duration": 0.673083,
+  "text": "references"
+ },
+ {
+  "offset": 10.482708,
+  "duration": 0.3125,
+  "text": "Now"
+ },
+ {
+  "offset": 10.807208,
+  "duration": 0.132208,
+  "text": "run"
+ },
+ {
+  "offset": 10.951458,
+  "duration": 0.048083,
+  "text": "the"
+ },
+ {
+  "offset": 11.011541,
+  "duration": 0.3125,
+  "text": "happy"
+ },
+ {
+  "offset": 11.336041,
+  "duration": 0.444708,
+  "text": "path"
+ },
+ {
+  "offset": 12.129333,
+  "duration": 0.216333,
+  "text": "The"
+ },
+ {
+  "offset": 12.357708,
+  "duration": 0.336541,
+  "text": "agent"
+ },
+ {
+  "offset": 12.70625,
+  "duration": 0.396625,
+  "text": "fetches"
+ },
+ {
+  "offset": 13.114916,
+  "duration": 0.108166,
+  "text": "an"
+ },
+ {
+  "offset": 13.259125,
+  "duration": 0.288458,
+  "text": "H"
+ },
+ {
+  "offset": 13.559625,
+  "duration": 0.192291,
+  "text": "T"
+ },
+ {
+  "offset": 13.763958,
+  "duration": 0.204333,
+  "text": "T"
+ },
+ {
+  "offset": 13.980291,
+  "duration": 0.240375,
+  "text": "P"
+ },
+ {
+  "offset": 14.232708,
+  "duration": 0.588958,
+  "text": "four-oh-two"
+ },
+ {
+  "offset": 14.845666,
+  "duration": 0.540875,
+  "text": "invoice"
+ },
+ {
+  "offset": 15.554791,
+  "duration": 0.552875,
+  "text": "PriceGuard"
+ },
+ {
+  "offset": 16.119708,
+  "duration": 0.613,
+  "text": "verifies"
+ },
+ {
+  "offset": 16.744708,
+  "duration": 0.084125,
+  "text": "the"
+ },
+ {
+  "offset": 16.840875,
+  "duration": 0.613,
+  "text": "exchange"
+ },
+ {
+  "offset": 17.465875,
+  "duration": 0.228375,
+  "text": "rate"
+ },
+ {
+  "offset": 17.934625,
+  "duration": 0.829333,
+  "text": "PolicySigner"
+ },
+ {
+  "offset": 18.775958,
+  "duration": 0.372583,
+  "text": "approves"
+ },
+ {
+  "offset": 19.160583,
+  "duration": 0.060083,
+  "text": "the"
+ },
+ {
+  "offset": 19.232708,
+  "duration": 0.432708,
+  "text": "spend"
+ },
+ {
+  "offset": 19.977875,
+  "duration": 0.072125,
+  "text": "the"
+ },
+ {
+  "offset": 20.062,
+  "duration": 0.444708,
+  "text": "passkey"
+ },
+ {
+  "offset": 20.51875,
+  "duration": 0.516833,
+  "text": "signs"
+ },
+ {
+  "offset": 21.227875,
+  "duration": 0.096166,
+  "text": "and"
+ },
+ {
+  "offset": 21.336041,
+  "duration": 0.060083,
+  "text": "the"
+ },
+ {
+  "offset": 21.408166,
+  "duration": 0.3125,
+  "text": "smart"
+ },
+ {
+  "offset": 21.732708,
+  "duration": 0.3245,
+  "text": "account"
+ },
+ {
+  "offset": 22.06925,
+  "duration": 0.348541,
+  "text": "settles"
+ },
+ {
+  "offset": 22.429791,
+  "duration": 0.108166,
+  "text": "on"
+ },
+ {
+  "offset": 22.55,
+  "duration": 0.564916,
+  "text": "Soroban"
+ },
+ {
+  "offset": 23.463458,
+  "duration": 0.204333,
+  "text": "The"
+ },
+ {
+  "offset": 23.679791,
+  "duration": 0.372583,
+  "text": "escrow"
+ },
+ {
+  "offset": 24.064416,
+  "duration": 0.408666,
+  "text": "receipt"
+ },
+ {
+  "offset": 24.485083,
+  "duration": 0.096166,
+  "text": "is"
+ },
+ {
+  "offset": 24.59325,
+  "duration": 0.48075,
+  "text": "recorded"
+ },
+ {
+  "offset": 25.3625,
+  "duration": 0.096166,
+  "text": "and"
+ },
+ {
+  "offset": 25.470666,
+  "duration": 0.060083,
+  "text": "the"
+ },
+ {
+  "offset": 25.542791,
+  "duration": 0.420666,
+  "text": "merchant"
+ },
+ {
+  "offset": 25.9755,
+  "duration": 0.084125,
+  "text": "is"
+ },
+ {
+  "offset": 26.071625,
+  "duration": 0.3125,
+  "text": "paid"
+ },
+ {
+  "offset": 26.396166,
+  "duration": 0.180291,
+  "text": "out"
+ },
+ {
+  "offset": 26.588458,
+  "duration": 0.072125,
+  "text": "in"
+ },
+ {
+  "offset": 26.672583,
+  "duration": 0.420666,
+  "text": "Ugandan"
+ },
+ {
+  "offset": 27.105291,
+  "duration": 0.588958,
+  "text": "shillings"
+ }
+]

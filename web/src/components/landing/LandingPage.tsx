@@ -54,7 +54,7 @@ const PRIMITIVES = [
     icon: Radar,
     n: '03',
     title: 'PriceGuard',
-    desc: 'Reflector + RedStone feeds are medianized with a freshness window and bps slippage guard. Stale or manipulated FX reverts.',
+    desc: 'Reflector on-chain + FX reference feeds are medianized with a freshness window and bps slippage guard. Stale or manipulated FX reverts.',
     tag: 'PriceGuard',
     accent: 'from-emerald-500 to-teal-500',
   },

@@ -79,7 +79,7 @@ export function LandingScenarioLauncher() {
           <div className="flex h-[140px] flex-col items-center justify-center text-center">
             <p className="text-xs font-semibold">Pick a scenario to run the real agent</p>
             <p className="mt-1 max-w-sm text-[11px] leading-relaxed text-muted-foreground">
-              It negotiates an HTTP 402 invoice, checks Reflector + RedStone feeds, signs with a WebAuthn passkey, and settles on Soroban — or gets blocked on-chain.
+              It negotiates an HTTP 402 invoice, checks Reflector on-chain + FX reference feeds, signs with a WebAuthn passkey, and settles on Soroban — or gets blocked on-chain.
             </p>
           </div>
         )}
