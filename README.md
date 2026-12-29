@@ -10,15 +10,16 @@
 ![Tests: 26 Rust · 13 passkey · 28 E2E](https://img.shields.io/badge/Tests-26%20Rust%20%C2%B7%2013%20passkey%20%C2%B7%2028%20E2E-6366F1.svg?style=flat-square)
 ![Rust + Soroban SDK](https://img.shields.io/badge/Rust-Soroban%20SDK-B7410E.svg?style=flat-square&logo=rust&logoColor=white)
 ![Next.js 15](https://img.shields.io/badge/Next.js-15-0B1020.svg?style=flat-square&logo=nextdotjs&logoColor=white)
-![Demo video: 2:37 narrated](https://img.shields.io/badge/Demo%20video-2%3A37%20narrated-0EA5E9.svg?style=flat-square&logo=github&logoColor=white)
+[![Demo video: 2:37 narrated](https://img.shields.io/badge/Demo%20video-2%3A37%20narrated-E11D48.svg?style=flat-square&logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=7adfaI4CJHU)
 
 **On-chain spend limits for AI agents buying APIs, GPU and logistics — with mobile-money settlement in Uganda and Kenya.**
 
 OrbitalPay gives an autonomous agent a **passkey-controlled Stellar treasury** with on-chain spend caps, an allowlisted merchant set and a dual-oracle FX guard. The agent pays **real x402 v2 invoices** on Soroban; the merchant gets a local-currency payout through a **SEP-24/31 simulator** today, with a licensed anchor as the production integration.
 
-**Live demo (on-chain mode, Stellar Testnet, disposable keys):** <https://wbapp-xu0ljgke6nwopfyexsj1mf.app.workbuddy.cc/?sharecode=GMQ5BHRG7U> · **Code:** <https://github.com/mimimoneydev/orbitalpay> · **Demo video (2:37, narrated):** [`deployments/demo/OrbitalPay-Demo.mp4`](deployments/demo/OrbitalPay-Demo.mp4)
-
-Built for **Stellar Hacks: Full Orbit** (Dec 14–29, 2026).
+- **Live demo (Stellar Testnet, disposable keys):** <https://wbapp-xu0ljgke6nwopfyexsj1mf.app.workbuddy.cc/?sharecode=GMQ5BHRG7U>
+- **Code (MIT):** <https://github.com/mimimoneydev/orbitalpay>
+- **Demo video (2:37, narrated):** <https://www.youtube.com/watch?v=7adfaI4CJHU>
+- **Hackathon:** Stellar Hacks: Full Orbit (Dec 14–29, 2026)
 
 - **The passkey — not a server key — authorizes money.** `execute_payment`, `withdraw`, `add_passkey`, `remove_passkey` and `set_guardians` all require a WebAuthn P-256 assertion bound to a single-use nonce. The server-held owner key is a relayer that pays fees; it cannot move funds or change the account on its own.
 - **Real x402 v2 exact-scheme payments.** `402 → PAYMENT-REQUIRED → PAYMENT-SIGNATURE → PAYMENT-RESPONSE`, settled on Stellar Testnet by a self-hosted facilitator built on the official `@x402/stellar` scheme and proven with the official `@x402/fetch` client.
@@ -201,7 +202,11 @@ Reconciliation: nonce **8 → 9**, escrow receipts **32 → 35** (guarded + 2 x4
 
 ## Demo video
 
-[`deployments/demo/OrbitalPay-Demo.mp4`](deployments/demo/OrbitalPay-Demo.mp4) — 2 min 37 s, 1920×1080, narrated (en-US-AndrewNeural) with burned-in captions. It walks through the problem, the architecture, the live app on Testnet (happy path, policy block 1005, stale oracle 2003), the real x402 flow (including the SmartAccount paying via `__check_auth`), and the hackathon tech/proof panel. Sources (stage HTML, screenshots, narration script, timeline, mix script) are in [`deployments/demo/`](deployments/demo/).
+[![Watch the OrbitalPay demo on YouTube](https://img.youtube.com/vi/7adfaI4CJHU/maxresdefault.jpg)](https://www.youtube.com/watch?v=7adfaI4CJHU)
+
+**Watch on YouTube:** <https://www.youtube.com/watch?v=7adfaI4CJHU> — 2 min 37 s, 1920×1080, narrated (en-US-AndrewNeural) with burned-in captions. It walks through the problem, the architecture, the live app on Testnet (happy path, policy block 1005, stale oracle 2003), the real x402 flow (including the SmartAccount paying via `__check_auth`), and the hackathon tech/proof panel.
+
+The same cut is also in the repo: [`deployments/demo/OrbitalPay-Demo.mp4`](deployments/demo/OrbitalPay-Demo.mp4). Sources (stage HTML, screenshots, narration script, timeline, mix script) are in [`deployments/demo/`](deployments/demo/).
 
 ## Screenshots
 

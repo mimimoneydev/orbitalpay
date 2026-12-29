@@ -2,7 +2,7 @@
 
 - **Live app (Stellar Testnet, disposable keys):** https://wbapp-xu0ljgke6nwopfyexsj1mf.app.workbuddy.cc/?sharecode=GMQ5BHRG7U
 - **Code:** https://github.com/mimimoneydev/orbitalpay
-- **Video (2:37, narrated):** https://github.com/mimimoneydev/orbitalpay/blob/main/deployments/demo/OrbitalPay-Demo.mp4
+- **Video (2:37, narrated):** https://www.youtube.com/watch?v=7adfaI4CJHU
 - **Built for:** Stellar Hacks: Full Orbit (Dec 14–29, 2026)
 
 ## The problem
