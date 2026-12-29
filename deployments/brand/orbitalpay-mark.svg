@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="OrbitalPay mark">
+  <defs>
+    <radialGradient id="mkcore" cx="0.36" cy="0.3" r="0.92">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.7" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E6E9FF"/>
+    </radialGradient>
+    <radialGradient id="mkdot" cx="0.34" cy="0.28" r="0.9">
+      <stop offset="0" stop-color="#B7F7DD"/>
+      <stop offset="0.32" stop-color="#34D399"/>
+      <stop offset="0.72" stop-color="#10B981"/>
+      <stop offset="1" stop-color="#047857"/>
+    </radialGradient>
+    <radialGradient id="mkdotGlow" cx="403.29" cy="156.72" r="85.8" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#34D399" stop-opacity="0.5"/>
+      <stop offset="0.4" stop-color="#34D399" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#34D399" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="mkringGap" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <circle cx="403.29" cy="156.72" r="39.0" fill="#000"/>
+    </mask>
+    <mask id="mksphereGap" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <g transform="rotate(-24 256 256)">
+        <path d="M 471.77 267.76 A 222 50 0 0 0 40.23 267.76" fill="none" stroke="#000" stroke-width="50.0" stroke-linecap="butt"/>
+      </g>
+    </mask>
+    <clipPath id="mklowerClip">
+      <rect x="-40" y="256" width="592" height="320" transform="rotate(-24 256 256)"/>
+    </clipPath>
+  </defs>
+    <g transform="rotate(-24 256 256)" mask="url(#mkringGap)">
+      <ellipse cx="256" cy="256" rx="222" ry="50" fill="none" stroke="#FFFFFF" stroke-width="26"/>
+    </g>
+    <circle cx="256" cy="256" r="100" fill="url(#mkcore)" mask="url(#mksphereGap)"/>
+    <g transform="rotate(-24 256 256)" clip-path="url(#mklowerClip)">
+      <ellipse cx="256" cy="256" rx="222" ry="50" fill="none" stroke="#FFFFFF" stroke-width="26"/>
+    </g>
+    <circle cx="403.29" cy="156.72" r="85.8" fill="url(#mkdotGlow)"/>
+    <circle cx="403.29" cy="156.72" r="26" fill="url(#mkdot)"/>
+</svg>

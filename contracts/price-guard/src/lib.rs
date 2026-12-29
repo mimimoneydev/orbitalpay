@@ -81,6 +81,7 @@ pub struct GuardConfig {
 enum DataKey {
     Admin,
     AdminPasskey,
+    AdminRpIdHash,
     AdminNonce,
     MaxStalenessSecs,
     MaxDeviationBps,
@@ -115,10 +116,12 @@ impl PriceGuard {
     /// * `admin` — relayer account that co-signs admin transactions and pays fees.
     /// * `admin_passkey` — 65-byte P-256 passkey that must sign every feed or
     ///   configuration update. The relayer alone cannot push prices.
+    /// * `admin_rp_id_hash` — SHA-256 of the hostname that enrolled that passkey.
     pub fn __constructor(
         env: Env,
         admin: Address,
         admin_passkey: BytesN<65>,
+        admin_rp_id_hash: BytesN<32>,
         max_staleness_secs: u64,
         max_deviation_bps: u32,
     ) -> Result<(), OracleError> {
@@ -127,6 +130,9 @@ impl PriceGuard {
         env.storage()
             .instance()
             .set(&DataKey::AdminPasskey, &admin_passkey);
+        env.storage()
+            .instance()
+            .set(&DataKey::AdminRpIdHash, &admin_rp_id_hash);
         env.storage().instance().set(&DataKey::AdminNonce, &0u64);
         env.storage()
             .instance()
@@ -376,10 +382,15 @@ impl PriceGuard {
         if &stored != passkey {
             return Err(OracleError::Unauthorized);
         }
-        match verify_webauthn(env, passkey, digest, signature_payload) {
+        let rp_id_hash: BytesN<32> = env
+            .storage()
+            .instance()
+            .get(&DataKey::AdminRpIdHash)
+            .ok_or(OracleError::NotInitialized)?;
+        match verify_webauthn(env, passkey, &rp_id_hash, digest, signature_payload) {
             Ok(()) => Ok(()),
-            Err(AuthError::InvalidSignature) => Err(OracleError::InvalidSignature),
             Err(AuthError::InvalidChallenge) => Err(OracleError::InvalidChallenge),
+            Err(_) => Err(OracleError::InvalidSignature),
         }
     }
 
@@ -497,7 +508,8 @@ mod test {
         let admin = Address::generate(env);
         let sk = SigningKey::from_slice(&[7u8; 32]).unwrap();
         let passkey = pubkey_bytes(env, &sk);
-        let id = env.register(PriceGuard, (&admin, &passkey, 3_600u64, 150u32));
+        let rp_id = orbital_auth::testutils::test_rp_id_hash(env);
+        let id = env.register(PriceGuard, (&admin, &passkey, &rp_id, 3_600u64, 150u32));
         let client = PriceGuardClient::new(env, &id);
         (Harness { admin, sk, passkey }, client)
     }

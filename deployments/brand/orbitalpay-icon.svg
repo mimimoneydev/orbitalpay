@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="OrbitalPay">
+  <defs>
+    <linearGradient id="icTile" x1="64" y1="24" x2="452" y2="492" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5B4DF6"/>
+      <stop offset="0.52" stop-color="#6B3DEB"/>
+      <stop offset="1" stop-color="#8C4EF6"/>
+    </linearGradient>
+    <radialGradient id="icSheen" cx="156" cy="86" r="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#C7D2FE" stop-opacity="0.40"/>
+      <stop offset="0.5" stop-color="#C7D2FE" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#C7D2FE" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="iccore" cx="0.36" cy="0.3" r="0.92">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.7" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E6E9FF"/>
+    </radialGradient>
+    <radialGradient id="icdot" cx="0.34" cy="0.28" r="0.9">
+      <stop offset="0" stop-color="#B7F7DD"/>
+      <stop offset="0.32" stop-color="#34D399"/>
+      <stop offset="0.72" stop-color="#10B981"/>
+      <stop offset="1" stop-color="#047857"/>
+    </radialGradient>
+    <radialGradient id="icdotGlow" cx="392.78" cy="164.10" r="79.2" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#34D399" stop-opacity="0.5"/>
+      <stop offset="0.4" stop-color="#34D399" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#34D399" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="icringGap" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <circle cx="392.78" cy="164.10" r="36.0" fill="#000"/>
+    </mask>
+    <mask id="icsphereGap" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <g transform="rotate(-24 256 256)">
+        <path d="M 456.41 266.64 A 206 46 0 0 0 55.59 266.64" fill="none" stroke="#000" stroke-width="46.0" stroke-linecap="butt"/>
+      </g>
+    </mask>
+    <clipPath id="iclowerClip">
+      <rect x="-40" y="256" width="592" height="320" transform="rotate(-24 256 256)"/>
+    </clipPath>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#icTile)"/>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#icSheen)"/>
+  <rect x="17.5" y="17.5" width="477" height="477" rx="110.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2"/>
+    <g transform="rotate(-24 256 256)" mask="url(#icringGap)">
+      <ellipse cx="256" cy="256" rx="206" ry="46" fill="none" stroke="#FFFFFF" stroke-width="24"/>
+    </g>
+    <circle cx="256" cy="256" r="92" fill="url(#iccore)" mask="url(#icsphereGap)"/>
+    <g transform="rotate(-24 256 256)" clip-path="url(#iclowerClip)">
+      <ellipse cx="256" cy="256" rx="206" ry="46" fill="none" stroke="#FFFFFF" stroke-width="24"/>
+    </g>
+    <circle cx="392.78" cy="164.10" r="79.2" fill="url(#icdotGlow)"/>
+    <circle cx="392.78" cy="164.10" r="24" fill="url(#icdot)"/>
+</svg>

@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OrbitalPay — System Architecture</title>
+<style>
+  @font-face { font-family: 'PJS'; font-weight: 200 800; src: url("../../deployments/brand/fonts/plus-jakarta-sans-latin.woff2") format('woff2'); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; }
+  #stage { position: relative; width: 1200px; height: 760px; overflow: hidden; background: #070B18; color: #E8EDF7;
+    font-family: 'PJS', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  #bg { position: absolute; inset: 0;
+    background:
+      radial-gradient(720px 420px at 6% -8%, rgba(99,102,241,.26), transparent 62%),
+      radial-gradient(760px 480px at 102% 110%, rgba(124,58,237,.26), transparent 62%),
+      radial-gradient(520px 340px at 96% -4%, rgba(34,211,238,.10), transparent 60%); }
+  #grid { position: absolute; inset: 0; background-image:
+      linear-gradient(rgba(148,163,184,.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148,163,184,.055) 1px, transparent 1px);
+    background-size: 40px 40px;
+    -webkit-mask-image: radial-gradient(900px 620px at 50% 42%, #000 25%, transparent 100%); }
+
+  /* ---------- header ---------- */
+  header { position: absolute; left: 24px; right: 24px; top: 14px; height: 48px; display: flex; align-items: center; gap: 12px; }
+  .logo { width: 38px; height: 38px; flex: none; }
+  .t1 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; line-height: 1.1; }
+  .t2 { font-size: 11.5px; color: #8FA0BC; margin-top: 2px; font-weight: 500; }
+  .legend { margin-left: auto; display: flex; gap: 11px; align-items: center; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 600; color: #94A3B8; white-space: nowrap; }
+  .legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  /* ---------- bands ---------- */
+  .band { position: absolute; left: 24px; width: 1152px; border-radius: 16px; background: rgba(13,20,40,.72);
+    border: 1px solid rgba(148,163,184,.14); }
+  .blabel { position: absolute; left: 16px; top: 9px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+    color: #8FA0BC; display: flex; align-items: center; gap: 7px; }
+  .blabel i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+  .cards { position: absolute; left: 14px; right: 14px; display: grid; gap: 10px; }
+  .c4 { grid-template-columns: repeat(4, 1fr); }
+  .c5 { grid-template-columns: repeat(5, 1fr); }
+
+  .card { display: flex; align-items: center; gap: 9px; padding: 0 10px; border-radius: 12px;
+    background: rgba(15,23,44,.92); border: 1px solid rgba(148,163,184,.16); overflow: hidden; }
+  .card .ic { width: 26px; height: 26px; flex: none; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    color: var(--c); background: var(--bg); }
+  .card .ic svg { width: 15px; height: 15px; }
+  .card b { display: block; font-size: 13px; font-weight: 700; letter-spacing: -.1px; line-height: 1.2; white-space: nowrap; }
+  .card span { display: block; font-size: 10px; color: #8FA0BC; margin-top: 2px; line-height: 1.25; font-weight: 500; }
+
+  .a-indigo  { --c: #818CF8; --rgb: 129,140,248; --bg: rgba(99,102,241,.16); }
+  .a-violet  { --c: #A78BFA; --rgb: 167,139,250; --bg: rgba(139,92,246,.16); }
+  .a-cyan    { --c: #22D3EE; --rgb: 34,211,238;  --bg: rgba(34,211,238,.12); }
+  .a-amber   { --c: #FBBF24; --rgb: 251,191,36;  --bg: rgba(251,191,36,.12); }
+  .a-emerald { --c: #34D399; --rgb: 52,211,153;  --bg: rgba(16,185,129,.14); }
+  .a-rose    { --c: #FB7185; --rgb: 251,113,133; --bg: rgba(244,63,94,.14); }
+  .a-slate   { --c: #94A3B8; --rgb: 148,163,184; --bg: rgba(148,163,184,.12); }
+
+  /* ---------- band 2: chips ---------- */
+  .chiprow { position: absolute; left: 14px; right: 14px; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+  .chiprow .tag { font-size: 9px; font-weight: 700; letter-spacing: 1.2px; color: #64748B; width: 52px; flex: none; }
+  .chip { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 9.5px; font-weight: 500; padding: 4px 7px; border-radius: 7px;
+    background: rgba(99,102,241,.11); border: 1px solid rgba(129,140,248,.26); color: #C7D2FE; white-space: nowrap; line-height: 1.1; }
+  .chip.v { background: rgba(139,92,246,.10); border-color: rgba(167,139,250,.26); color: #DDD6FE; }
+  .chip.c { background: rgba(34,211,238,.08); border-color: rgba(34,211,238,.24); color: #A5F3FC; }
+  .chip.g { background: rgba(52,211,153,.08); border-color: rgba(52,211,153,.24); color: #A7F3D0; }
+  .chip.s { background: rgba(148,163,184,.08); border-color: rgba(148,163,184,.22); color: #CBD5E1; }
+  .chipwrap { display: flex; gap: 5px; align-items: center; }
+
+  /* ---------- caption bar ---------- */
+  #caption { position: absolute; left: 24px; right: 24px; top: 634px; height: 102px; border-radius: 16px;
+    background: rgba(12,19,38,.94); border: 1px solid rgba(148,163,184,.18); padding: 14px 18px;
+    display: flex; align-items: center; gap: 16px; overflow: hidden; }
+  #caption::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--cap, #818CF8); }
+  #cstep { flex: none; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; padding: 6px 10px; border-radius: 999px;
+    border: 1px solid var(--cap, #818CF8); color: var(--cap, #818CF8); background: rgba(129,140,248,.08); }
+  #ctitle { font-size: 16px; font-weight: 800; letter-spacing: -.2px; }
+  #csub { font-size: 11.5px; color: #9FB0CC; line-height: 1.5; margin-top: 4px; font-weight: 500; max-width: 880px; }
+  #cdots { margin-left: auto; display: flex; gap: 6px; align-items: center; flex: none; }
+  #cdots i { width: 7px; height: 7px; border-radius: 999px; background: rgba(148,163,184,.25); display: block; }
+
+  #arrows { position: absolute; inset: 0; width: 1200px; height: 760px; pointer-events: none; }
+  .alabel { font-family: 'PJS', system-ui, sans-serif; font-size: 10px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"></div>
+  <div id="grid"></div>
+
+  <header>
+    <svg class="logo" viewBox="0 0 512 512" aria-hidden="true">
+      <defs>
+        <linearGradient id="lt" x1="64" y1="24" x2="452" y2="492" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#5B4DF6"/><stop offset=".52" stop-color="#6B3DEB"/><stop offset="1" stop-color="#8C4EF6"/>
+        </linearGradient>
+      </defs>
+      <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#lt)"/>
+      <g transform="rotate(-24 256 256)">
+        <ellipse cx="256" cy="256" rx="206" ry="46" fill="none" stroke="#fff" stroke-width="24"/>
+      </g>
+      <circle cx="256" cy="256" r="92" fill="#fff"/>
+      <g transform="rotate(-24 256 256)">
+        <path d="M 430 246 A 206 46 0 0 0 82 246" fill="none" stroke="#6B3DEB" stroke-width="46"/>
+        <path d="M 256 210 A 206 46 0 0 0 430 246" fill="none" stroke="#fff" stroke-width="24"/>
+      </g>
+      <circle cx="392.8" cy="164.1" r="24" fill="#34D399"/>
+    </svg>
+    <div>
+      <div class="t1">OrbitalPay · System Architecture</div>
+      <div class="t2">Passkey treasury · on-chain guardrails · real x402 v2 on Stellar Testnet</div>
+    </div>
+    <div class="legend">
+      <span><i style="background:#818CF8"></i>guarded lane</span>
+      <span><i style="background:#A78BFA"></i>admin · passkey</span>
+      <span><i style="background:#22D3EE"></i>x402 / oracle</span>
+      <span><i style="background:#FBBF24"></i>settle / bridge</span>
+      <span><i style="background:#34D399"></i>payout</span>
+    </div>
+  </header>
+
+  <!-- band 1 -->
+  <section class="band" id="b1" style="top:72px;height:92px">
+    <div class="blabel"><i style="background:#818CF8"></i>CLIENTS &amp; SURFACES</div>
+    <div class="cards c4" style="top:28px;height:54px">
+      <div class="card a-indigo" id="c-op"><div class="ic" data-icon="user"></div><div><b>Operator</b><span>browser passkey · Touch ID / Face ID</span></div></div>
+      <div class="card a-indigo" id="c-agent"><div class="ic" data-icon="bot"></div><div><b>Autonomous agent</b><span>software passkey · scenario runner</span></div></div>
+      <div class="card a-cyan" id="c-x402"><div class="ic" data-icon="globe"></div><div><b>External x402 client</b><span>@x402/fetch · ClientStellarSigner</span></div></div>
+      <div class="card a-slate" id="c-merch"><div class="ic" data-icon="store"></div><div><b>Merchant &amp; checkout</b><span>/merchant · public /pay/&lt;id&gt;</span></div></div>
+    </div>
+  </section>
+
+  <!-- band 2 -->
+  <section class="band" id="b2" style="top:188px;height:118px">
+    <div class="blabel"><i style="background:#818CF8"></i>ORBITALPAY WEB — NEXT.JS 15 · LOCALHOST:3000</div>
+    <div class="chiprow" style="top:30px">
+      <span class="tag">API</span>
+      <div class="chipwrap">
+        <span class="chip">/api/agent/execute</span>
+        <span class="chip c">/api/x402/invoice</span>
+        <span class="chip v">/api/policy</span>
+        <span class="chip c">/api/oracle</span>
+        <span class="chip">/api/passkey/register</span>
+        <span class="chip g">/api/anchor/disburse</span>
+        <span class="chip c">/api/cctp/bridge</span>
+        <span class="chip s">/api/stellar/status</span>
+      </div>
+    </div>
+    <div class="chiprow" style="top:66px">
+      <span class="tag">SERVER</span>
+      <div class="chipwrap">
+        <span class="chip">chain.ts · relayer lock</span>
+        <span class="chip">passkey · P-256</span>
+        <span class="chip c">x402 facilitator · @x402/stellar</span>
+        <span class="chip c">oracle-sources · Reflector + FX</span>
+        <span class="chip">agent-engine · scenarios</span>
+        <span class="chip s">relayer: fees only</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- band 3 -->
+  <section class="band" id="b3" style="top:330px;height:154px">
+    <div class="blabel"><i style="background:#34D399"></i>STELLAR TESTNET — SOROBAN CONTRACTS</div>
+    <div class="cards c5" style="top:30px;height:114px">
+      <div class="card a-indigo" id="c-sa"><div class="ic" data-icon="shield"></div><div><b>SmartAccount</b><span>custom account · __check_auth<br>nonce · passkeys</span></div></div>
+      <div class="card a-violet" id="c-ps"><div class="ic" data-icon="sliders"></div><div><b>PolicySigner</b><span>per-tx $50 · daily $200<br>merchant allowlist</span></div></div>
+      <div class="card a-cyan" id="c-pg"><div class="ic" data-icon="radar"></div><div><b>PriceGuard</b><span>dual-source median<br>1h freshness · 2% max dev</span></div></div>
+      <div class="card a-emerald" id="c-esc"><div class="ic" data-icon="doc"></div><div><b>X402Escrow</b><span>replay-safe settlement<br>receipts</span></div></div>
+      <div class="card a-amber" id="c-sac"><div class="ic" data-icon="coin"></div><div><b>USDC / EURC SAC</b><span>demo issuer tokens<br>Stellar Asset Contracts</span></div></div>
+    </div>
+  </section>
+
+  <!-- band 4 -->
+  <section class="band" id="b4" style="top:508px;height:100px">
+    <div class="blabel"><i style="background:#22D3EE"></i>EXTERNAL RAILS &amp; OFF-CHAIN</div>
+    <div class="cards c5" style="top:30px;height:58px">
+      <div class="card a-cyan" id="c-refl"><div class="ic" data-icon="radar"></div><div><b>Reflector SEP-40 oracles</b><span>testnet crypto · mainnet FX</span></div></div>
+      <div class="card a-cyan" id="c-fx"><div class="ic" data-icon="globe"></div><div><b>FX reference APIs</b><span>open.er-api · fawazahmed0</span></div></div>
+      <div class="card a-emerald" id="c-anchor"><div class="ic" data-icon="bank"></div><div><b>SEP-24/31 simulator</b><span>MTN MoMo · Airtel · M-Pesa · Tigo</span></div></div>
+      <div class="card a-amber" id="c-cctp"><div class="ic" data-icon="bridge"></div><div><b>CCTP-style bridge</b><span>sim burn + attest · real deposit</span></div></div>
+      <div class="card a-slate" id="c-expl"><div class="ic" data-icon="compass"></div><div><b>stellar.expert · RPC</b><span>explorer links · live status</span></div></div>
+    </div>
+  </section>
+
+  <svg id="arrows" viewBox="0 0 1200 760"></svg>
+
+  <div id="caption">
+    <div id="cstep">STEP 1 / 6</div>
+    <div class="ctext"><div id="ctitle"></div><div id="csub"></div></div>
+    <div id="cdots"></div>
+  </div>
+</div>
+
+<script>
+const ICONS = {
+  user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-3.6 3.8-5.6 7.5-5.6s6.7 2 7.5 5.6"/>',
+  bot: '<rect x="4.5" y="8.5" width="15" height="11" rx="3"/><path d="M12 4.5v4"/><circle cx="9.2" cy="14" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="14" r="1.1" fill="currentColor" stroke="none"/><path d="M2.5 13v2.5M21.5 13v2.5"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 2.6 14.6 0 17M12 3.5c-2.6 2.4-2.6 14.6 0 17"/>',
+  store: '<path d="M4 9.2l1.3-4.2h13.4L20 9.2"/><path d="M5.2 9.2V19.5h13.6V9.2"/><path d="M9.6 19.5v-5.2h4.8v5.2"/>',
+  shield: '<path d="M12 3.2l7.5 2.8v5.6c0 4.6-3.1 7.6-7.5 9-4.4-1.4-7.5-4.4-7.5-9V6z"/><path d="M8.8 12.2l2.3 2.3 4.2-4.4"/>',
+  sliders: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>',
+  radar: '<circle cx="12" cy="12" r="2.2"/><path d="M12 12l5.5-5.5"/><path d="M8.4 15.6a5.1 5.1 0 0 1 0-7.2M15.6 8.4a5.1 5.1 0 0 1 0 7.2"/><path d="M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>',
+  doc: '<path d="M7 3.5h6.5L17 7v13.5H7z"/><path d="M13.5 3.5V7H17"/><path d="M9.8 12h4.4M9.8 15.5h4.4"/>',
+  coin: '<circle cx="12" cy="12" r="8.6"/><path d="M12 7v10M14.6 9.2c-.5-.9-1.5-1.4-2.6-1.4-1.6 0-2.7.9-2.7 2.1 0 1.3 1 1.8 2.7 2.1 1.7.3 2.7.8 2.7 2.1 0 1.2-1.1 2.1-2.7 2.1-1.1 0-2.1-.5-2.6-1.4"/>',
+  bank: '<path d="M3.5 9.5L12 4.5l8.5 5"/><path d="M5 9.5V19M9.7 9.5V19M14.3 9.5V19M19 9.5V19M3.5 19.5h17"/>',
+  bridge: '<path d="M3 19V9.5M21 19V9.5M3 12.5c5.5 0 6.5-5 9-5s3.5 5 9 5M7.5 12.2V19M12 10.2V19M16.5 12.2V19M3 19h18"/>',
+  compass: '<circle cx="12" cy="12" r="8.6"/><path d="M15.2 8.8l-2 4.4-4.4 2 2-4.4z"/>'
+};
+document.querySelectorAll('[data-icon]').forEach((el) => {
+  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[el.dataset.icon]}</svg>`;
+});
+
+const COLORS = {
+  indigo: [129, 140, 248], violet: [167, 139, 250], cyan: [34, 211, 238],
+  amber: [251, 191, 36], emerald: [52, 211, 153], rose: [251, 113, 133], slate: [148, 163, 184]
+};
+
+// Vertical band-to-band connectors. y1 -> y2, arrowhead at y2.
+const ARROWS = [
+  { id: 'a1',  x: 174,  y1: 164, y2: 188, c: 'indigo',  label: 'WebAuthn assertion · HTTPS API', side: 'right' },
+  { id: 'a1b', x: 742,  y1: 164, y2: 188, c: 'cyan',    label: 'PAYMENT-SIGNATURE · x402 v2',   side: 'right' },
+  { id: 'a2',  x: 146,  y1: 306, y2: 330, c: 'indigo',  label: 'invoke · relayer co-signs & pays fees', side: 'right' },
+  { id: 'a2b', x: 372,  y1: 306, y2: 330, c: 'violet',  label: 'admin: set_policy · update_feeds', side: 'right' },
+  { id: 'a2c', x: 1050, y1: 306, y2: 330, c: 'amber',   label: 'x402 settle · USDC.transfer', side: 'left' },
+  { id: 'a3',  x: 500,  y1: 508, y2: 484, c: 'cyan',    label: 'oracle reads → PriceGuard', side: 'right' },
+  { id: 'a4',  x: 700,  y1: 484, y2: 508, c: 'emerald', label: 'payout · SEP-24/31 sim', side: 'right' },
+  { id: 'a5',  x: 878,  y1: 484, y2: 508, c: 'amber',   label: 'bridge deposit (sim)', side: 'right' }
+];
+
+const svg = document.getElementById('arrows');
+const NS = 'http://www.w3.org/2000/svg';
+const arrowEls = {};
+for (const a of ARROWS) {
+  const down = a.y2 > a.y1;
+  const tip = down ? a.y2 : a.y2;
+  const base = down ? a.y2 - 7 : a.y2 + 7;
+  const lineEnd = down ? a.y2 - 5 : a.y2 + 5;
+  const g = document.createElementNS(NS, 'g');
+  const line = document.createElementNS(NS, 'line');
+  line.setAttribute('x1', a.x); line.setAttribute('y1', a.y1);
+  line.setAttribute('x2', a.x); line.setAttribute('y2', lineEnd);
+  line.setAttribute('stroke', `rgb(${COLORS[a.c]})`);
+  line.setAttribute('stroke-width', '1.8');
+  line.setAttribute('stroke-linecap', 'round');
+  const head = document.createElementNS(NS, 'path');
+  head.setAttribute('d', `M ${a.x - 4.6} ${base} L ${a.x} ${tip} L ${a.x + 4.6} ${base} Z`);
+  head.setAttribute('fill', `rgb(${COLORS[a.c]})`);
+  const label = document.createElementNS(NS, 'text');
+  label.setAttribute('class', 'alabel');
+  label.setAttribute('x', a.side === 'right' ? a.x + 9 : a.x - 9);
+  label.setAttribute('y', (a.y1 + a.y2) / 2 + 3.4);
+  label.setAttribute('text-anchor', a.side === 'right' ? 'start' : 'end');
+  label.setAttribute('fill', `rgb(${COLORS[a.c]})`);
+  label.textContent = a.label;
+  g.appendChild(line); g.appendChild(head); g.appendChild(label);
+  svg.appendChild(g);
+  arrowEls[a.id] = { g, line, head, label };
+}
+
+// Pulse dots
+const pulses = {};
+for (const a of ARROWS) {
+  const glow = document.createElementNS(NS, 'circle');
+  glow.setAttribute('r', '11'); glow.setAttribute('fill', `rgb(${COLORS[a.c]})`); glow.setAttribute('opacity', '0');
+  const dot = document.createElementNS(NS, 'circle');
+  dot.setAttribute('r', '4.6'); dot.setAttribute('fill', '#fff'); dot.setAttribute('opacity', '0');
+  svg.appendChild(glow); svg.appendChild(dot);
+  pulses[a.id] = { glow, dot };
+}
+
+// ---------------- timeline ----------------
+const STOPS = [
+  { dur: 0.9, kind: 'intro', cap: 'indigo', step: 'OVERVIEW', title: 'OrbitalPay — system architecture',
+    sub: 'Six layers from client to settlement on Stellar Testnet: passkey authority, on-chain guardrails and real x402 v2.' },
+  { dur: 2.8, kind: 'focus', cap: 'indigo', title: 'Clients & surfaces',
+    sub: 'Operator with a browser passkey (Touch ID / Face ID), the autonomous agent with a software passkey, any external x402 client, and the merchant portal / public checkout pages.',
+    bands: ['b1'], cards: ['c-op', 'c-agent', 'c-x402', 'c-merch'], arrows: ['a1', 'a1b'], run: ['a1', 'a1b'] },
+  { dur: 2.8, kind: 'focus', cap: 'indigo', title: 'OrbitalPay web — Next.js 15',
+    sub: 'API routes + server libs. chain.ts builds and submits every transaction through one relayer lock; the passkey signs each digest, the relayer only co-signs and pays fees.',
+    bands: ['b2'], cards: [], arrows: ['a2', 'a2b', 'a2c'], run: ['a2'] },
+  { dur: 2.8, kind: 'focus', cap: 'indigo', title: 'SmartAccount — the passkey treasury',
+    sub: 'A Soroban custom account. __check_auth verifies the WebAuthn assertion and runs PriceGuard + PolicySigner on every transfer context before tokens can move.',
+    bands: ['b3'], cards: ['c-sa'], arrows: ['a2'], run: ['a2'] },
+  { dur: 2.8, kind: 'focus', cap: 'violet', title: 'Guardrails — PolicySigner + PriceGuard',
+    sub: 'PolicySigner enforces the $50 per-tx cap, $200 rolling daily limit and merchant allowlist. PriceGuard checks two sources per FX pair: median, 1h freshness, 2% max deviation.',
+    bands: ['b3'], cards: ['c-ps', 'c-pg'], arrows: ['a2b', 'a3'], run: ['a3'] },
+  { dur: 2.8, kind: 'focus', cap: 'amber', title: 'Settlement — USDC / EURC SAC + X402Escrow',
+    sub: 'The guarded lane and both x402 lanes settle in USDC on the same token contract; X402Escrow records a replay-safe receipt for every settlement.',
+    bands: ['b3'], cards: ['c-sac', 'c-esc'], arrows: ['a2c', 'a4', 'a5'], run: ['a2c'] },
+  { dur: 2.9, kind: 'focus', cap: 'cyan', title: 'External rails & off-chain',
+    sub: 'Reflector SEP-40 oracles and FX reference APIs feed PriceGuard. The SEP-24/31 simulator pays mobile money; the CCTP-style bridge simulates the EVM side and deposits real USDC.',
+    bands: ['b4'], cards: ['c-refl', 'c-fx', 'c-anchor', 'c-cctp', 'c-expl'], arrows: ['a3', 'a4', 'a5'], run: ['a4', 'a3'] },
+  { dur: 1.6, kind: 'outro', cap: 'emerald', step: 'END TO END', title: 'One guarded treasury, end to end',
+    sub: 'Passkey authority · PolicySigner + PriceGuard on every transfer · real x402 v2 settlement on Stellar Testnet.',
+    bands: ['b1', 'b2', 'b3', 'b4'], cards: ['c-op', 'c-agent', 'c-x402', 'c-merch', 'c-sa', 'c-ps', 'c-pg', 'c-esc', 'c-sac', 'c-refl', 'c-fx', 'c-anchor', 'c-cctp', 'c-expl'],
+    arrows: ARROWS.map((a) => a.id), run: [] }
+];
+let acc = 0;
+for (const s of STOPS) { s.t0 = acc; acc += s.dur; s.t1 = acc; }
+const TOTAL = acc;
+
+const $ = (id) => document.getElementById(id);
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+const easeInOut = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+
+const bandEls = ['b1', 'b2', 'b3', 'b4'].map($);
+const cardEls = [...document.querySelectorAll('.card')];
+const dots = $('cdots');
+for (let i = 0; i < 6; i++) dots.appendChild(document.createElement('i'));
+
+function stopWeight(s, t) {
+  if (s.kind !== 'focus') return 0;
+  const rampIn = smooth((t - s.t0) / 0.32);
+  const rampOut = smooth((s.t1 - t) / 0.3);
+  return Math.min(rampIn, rampOut);
+}
+
+window.renderAt = (t) => {
+  t = ((t % TOTAL) + TOTAL) % TOTAL;
+
+  // active stop
+  let cur = STOPS.find((s) => t >= s.t0 && t < s.t1) || STOPS[STOPS.length - 1];
+  const weights = STOPS.map((s) => stopWeight(s, t));
+  const anyFocus = Math.max(...weights);
+  const outroW = (cur.kind === 'outro') ? smooth((t - cur.t0) / 0.4) * smooth((cur.t1 - t) / 0.3) : 0;
+
+  // band activity
+  for (const b of bandEls) {
+    let act = 0;
+    STOPS.forEach((s, i) => { if (s.bands && s.bands.includes(b.id)) act = Math.max(act, weights[i] * (s.kind === 'focus' ? 1 : 0.9)); });
+    if (cur.kind === 'outro') act = Math.max(act, outroW);
+    const dim = 1 - 0.5 * anyFocus * (1 - clamp(act));
+    b.style.opacity = dim.toFixed(3);
+    b.style.borderColor = `rgba(${act > 0 ? '148,163,184' : '148,163,184'},${(0.14 + 0.26 * act).toFixed(3)})`;
+    b.style.background = `rgba(${13 + Math.round(8 * act)},${20 + Math.round(10 * act)},${40 + Math.round(20 * act)},${(0.72 + 0.16 * act).toFixed(3)})`;
+  }
+
+  // card activity
+  for (const el of cardEls) {
+    let act = 0;
+    STOPS.forEach((s, i) => { if (s.cards && s.cards.includes(el.id)) act = Math.max(act, weights[i]); });
+    if (cur.kind === 'outro') act = Math.max(act, outroW * 0.75);
+    const rgb = getComputedStyle(el).getPropertyValue('--rgb').trim();
+    el.style.borderColor = `rgba(${rgb},${(0.16 + 0.62 * act).toFixed(3)})`;
+    el.style.boxShadow = act > 0.02
+      ? `0 0 0 1px rgba(${rgb},${(0.42 * act).toFixed(3)}), 0 0 ${Math.round(26 * act)}px -4px rgba(${rgb},${(0.55 * act).toFixed(3)})`
+      : 'none';
+    el.style.background = act > 0.02
+      ? `linear-gradient(180deg, rgba(${rgb},${(0.17 * act).toFixed(3)}), rgba(15,23,44,.94))`
+      : 'rgba(15,23,44,.92)';
+  }
+
+  // arrows
+  for (const a of ARROWS) {
+    let act = 0;
+    STOPS.forEach((s, i) => { if (s.arrows && s.arrows.includes(a.id)) act = Math.max(act, weights[i]); });
+    if (cur.kind === 'outro') act = Math.max(act, outroW);
+    const { line, head, label } = arrowEls[a.id];
+    const op = 0.32 + 0.68 * act;
+    line.setAttribute('opacity', op.toFixed(3));
+    head.setAttribute('opacity', op.toFixed(3));
+    line.setAttribute('stroke-width', (1.7 + 0.9 * act).toFixed(2));
+    line.setAttribute('stroke-dasharray', act > 0.15 ? '6 5' : '2 5');
+    line.setAttribute('stroke-dashoffset', (-(t * 34) % 11).toFixed(2));
+    label.setAttribute('opacity', (0.5 + 0.5 * act).toFixed(3));
+    label.setAttribute('font-weight', act > 0.5 ? '700' : '600');
+  }
+
+  // pulses
+  for (const a of ARROWS) {
+    const p = pulses[a.id];
+    p.dot.setAttribute('opacity', '0'); p.glow.setAttribute('opacity', '0');
+  }
+  if (cur.kind === 'focus' && cur.run && cur.run.length) {
+    const u = easeInOut(clamp((t - cur.t0 - 0.32) / (cur.dur - 0.95)));
+    const fade = Math.min(smooth((t - cur.t0 - 0.25) / 0.25), smooth((cur.t1 - t - 0.28) / 0.28));
+    cur.run.forEach((id, idx) => {
+      const a = ARROWS.find((x) => x.id === id);
+      const p = pulses[id];
+      const x = a.x;
+      const y = a.y1 + (a.y2 - a.y1) * u;
+      p.dot.setAttribute('cx', x); p.dot.setAttribute('cy', y);
+      p.glow.setAttribute('cx', x); p.glow.setAttribute('cy', y);
+      p.dot.setAttribute('opacity', (fade * 0.98).toFixed(3));
+      p.glow.setAttribute('opacity', (fade * 0.30).toFixed(3));
+    });
+  }
+
+  // caption
+  const capOpacity = Math.min(smooth((t - cur.t0) / 0.22), smooth((cur.t1 - t) / 0.2));
+  const cap = $('caption');
+  cap.style.setProperty('--cap', `rgb(${COLORS[cur.cap]})`);
+  cap.style.opacity = (0.35 + 0.65 * capOpacity).toFixed(3);
+  $('ctitle').textContent = cur.title;
+  $('csub').textContent = cur.sub;
+  const stepIdx = cur.kind === 'intro' ? 0 : (cur.kind === 'outro' ? 7 : STOPS.indexOf(cur));
+  $('cstep').textContent = cur.step || `STEP ${stepIdx} / 6`;
+  [...dots.children].forEach((d, i) => {
+    const on = stepIdx === i + 1;
+    const done = stepIdx > i + 1 || cur.kind === 'outro';
+    d.style.background = on ? `rgb(${COLORS[cur.cap]})` : done ? 'rgba(148,163,184,.65)' : 'rgba(148,163,184,.25)';
+    d.style.width = on ? '20px' : '7px';
+  });
+};
+
+window.__TOTAL__ = TOTAL;
+window.__ready = document.fonts.ready.then(() => { window.renderAt(0); return true; });
+</script>
+</body>
+</html>

@@ -1,5 +1,17 @@
 # OrbitalPay
 
+![OrbitalPay — on-chain spend limits for AI agents](deployments/brand/orbitalpay-cover-1200x630.png)
+
+![OrbitalPay project stats — MIT license, languages, key facts](docs/diagrams/stats.gif)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-34D399.svg?style=flat-square)](LICENSE)
+[![CI](https://github.com/mimimoneydev/orbitalpay/actions/workflows/ci.yml/badge.svg)](https://github.com/mimimoneydev/orbitalpay/actions/workflows/ci.yml)
+[![Network: Stellar Testnet](https://img.shields.io/badge/Network-Stellar%20Testnet-7C3AED.svg?style=flat-square)](#deployed-contracts-stellar-testnet)
+![Tests: 26 Rust · 13 passkey · 28 E2E](https://img.shields.io/badge/Tests-26%20Rust%20%C2%B7%2013%20passkey%20%C2%B7%2028%20E2E-6366F1.svg?style=flat-square)
+![Rust + Soroban SDK](https://img.shields.io/badge/Rust-Soroban%20SDK-B7410E.svg?style=flat-square&logo=rust&logoColor=white)
+![Next.js 15](https://img.shields.io/badge/Next.js-15-0B1020.svg?style=flat-square&logo=nextdotjs&logoColor=white)
+![Demo video: 2:37 narrated](https://img.shields.io/badge/Demo%20video-2%3A37%20narrated-0EA5E9.svg?style=flat-square&logo=github&logoColor=white)
+
 **On-chain spend limits for AI agents buying APIs, GPU and logistics — with mobile-money settlement in Uganda and Kenya.**
 
 OrbitalPay gives an autonomous agent a **passkey-controlled Stellar treasury** with on-chain spend caps, an allowlisted merchant set and a dual-oracle FX guard. The agent pays **real x402 v2 invoices** on Soroban; the merchant gets a local-currency payout through a **SEP-24/31 simulator** today, with a licensed anchor as the production integration.
@@ -15,58 +27,32 @@ Built for **Stellar Hacks: Full Orbit** (Dec 14–29, 2026).
 
 ---
 
-## What is real vs simulated
+## Why OrbitalPay is different
 
-| Layer | Status | Evidence |
-|---|---|---|
-| Passkey SmartAccount, PolicySigner, PriceGuard, X402Escrow | **Real Soroban contracts on Stellar Testnet** | Contract IDs below; 25 Rust unit tests |
-| Guarded payment (happy path), policy block, stale-oracle block | **Real Testnet transactions** | 28/28 `npm run verify:e2e`; hashes below |
-| x402 v2 exact-scheme payment (G-account payer) | **Real Testnet settlement** via self-hosted `@x402/stellar` facilitator | `x402Payment` tx in `deployments/verify-report.json` |
-| x402 payment **straight from the passkey SmartAccount** | **Real Testnet settlement** via `SmartAccount.__check_auth` (custom account) | `x402SmartAccountPayment` tx; over-cap x402 rejected on-chain |
-| Policy / allowlist / oracle admin | **Passkey-signed on-chain** (admin passkey + relayer co-sign) | `PolicySigner.set_policy`, `PriceGuard.update_feeds` |
-| USDC / EURC balances, escrow receipts | **Real Testnet SAC balances** | `SmartAccount.balance`, `X402Escrow.total_settlements` |
-| Oracle feeds | **Real Reflector on-chain reads** (USDC/USD, EURC/USD, KES/USD) + public FX reference APIs (UGX, TZS, EUR) committed on-chain | `oracle.sources` in `/api/stellar/status` |
-| Mobile-money payout (MTN MoMo, Airtel, M-Pesa, Tigo Pesa) | **SEP-24/31 simulator** — sandbox receipts/webhooks, no fiat moves | `web/src/lib/anchor.ts` |
-| CCTP bridge | **CCTP-style bridge**: simulated EVM burn + simulated attestation, **real Stellar deposit** into SmartAccount | `web/src/lib/cctp.ts`, `mintAndDepositUsdc` |
-| USDT0 / XLM display balances | Demo values | UI only |
-
-Not audited. All keys are disposable Stellar Testnet keys.
+- **Guardrails live inside the account's own auth hook.** `SmartAccount` is a Soroban custom account: `__check_auth` verifies the passkey and runs **PriceGuard + PolicySigner on every `transfer` context** — guarded payments, withdrawals, and even a plain x402 `transfer` paid straight from the account. A spend limit in a backend can be routed around; this one is enforced by the chain before the token moves.
+- **Passkey authority, relayer-only fees.** Every privileged mutation (payments, withdrawals, passkey add/remove, guardians, policy, allowlist, oracle feeds) requires a WebAuthn assertion from a registered passkey; the server key only co-signs and pays fees, and admin digests are read + signed + submitted under one relayer lock.
+- **FX is checked in the payment path.** A stale (>1h) or diverging (>2%) quote returns `PaymentBlocked` **2003** from PriceGuard before PolicySigner even runs; an over-cap or non-allowlisted merchant returns **1005**. The nonce does not advance and no payout is issued.
+- **x402 v2 exact scheme with a custom-account payer.** The official `@x402/fetch` client pays an OrbitalPay invoice end-to-end, and a `ClientStellarSigner` lets the passkey `SmartAccount` itself be the x402 payer — proven on Testnet, including an over-cap transfer rejected during simulation.
+- **Built to be checked, not just described.** One command for judges (`npm run judge:setup`), 28/28 automated E2E checks against Testnet, 26 Rust unit tests, 13 passkey/WebAuthn tests, and every flow in this README links to a real transaction.
 
 ---
 
-## Architecture
+## System architecture
 
-```text
-                        ┌──────────────────────────────────────────────────────────────┐
-  Agent / operator      │                     OrbitalPay web (Next.js)                 │
-  (browser passkey or   │                                                              │
-   software agent key)  │  /user  Treasury · guardrails · agent console                │
-        │               │  /merchant  x402 invoices · payouts · API logs              │
-        │               │  /pay/<id>  public shareable checkout                       │
-        │               └───────────────┬──────────────────────────────────────────────┘
-        │                               │
-        │  WebAuthn P-256 assertion     │  /api/agent/execute  (guarded lane)
-        │  over domain-separated digest │  /api/x402/invoice   (x402 v2 + facilitator)
-        ▼                               ▼
-┌─────────────────────┐    verify_rate    ┌─────────────────────┐   validate_and_record   ┌─────────────────────┐
-│    SmartAccount     │ ────────────────▶ │     PriceGuard      │                         │    PolicySigner     │
-│  (passkey authority)│                   │ dual-source median  │                         │ per-tx cap · daily  │
-│  nonce · passkeys   │ ◀──────────────── │ staleness · 2% dev  │                         │ limit · allowlist   │
-│  guardrail pointers │                   └─────────▲───────────┘                         └─────────▲───────────┘
-└─────────┬───────────┘                             │ update_feeds (admin)                      │
-          │ execute_payment / withdraw              │                                           │
-          ▼                                         │                                           │
-┌─────────────────────┐    transfer      ┌──────────┴───────────┐                     ┌─────────┴───────────┐
-│  USDC / EURC SAC    │ ◀─────────────── │  Reflector oracles   │                     │  relayer (owner)    │
-│  (demo issuer)      │                  │  + FX reference APIs │                     │  pays fees only     │
-└─────────────────────┘                  └──────────────────────┘                     └─────────────────────┘
+![OrbitalPay system architecture — animated tour of the six layers](docs/diagrams/architecture.gif)
 
-  Standard x402 lane:  x402 client ──402/PAYMENT-SIGNATURE──▶ /api/x402/invoice ──verify+settle──▶ self-hosted
-                       (@x402/fetch)                          (PAYMENT-REQUIRED)      facilitator (@x402/stellar exact)
-                                                                                           │
-                                                                                           ▼
-                                                                          USDC.transfer(payer → merchant) on Testnet
-```
+*Animated tour: clients → Next.js web → SmartAccount → PolicySigner + PriceGuard → USDC/EURC SAC + X402Escrow → external rails. [Open the full-size poster](docs/diagrams/architecture.png) · source: [`docs/diagrams/architecture.html`](docs/diagrams/architecture.html).*
+
+| Layer | What it does | Code |
+|---|---|---|
+| **Clients & surfaces** | Operator (browser passkey, Touch ID / Face ID), autonomous agent (software passkey + scenario runner), external x402 clients (`@x402/fetch`, `ClientStellarSigner`), merchant portal and public `/pay/<id>` checkout | `web/src/app`, `web/src/components` |
+| **OrbitalPay web — Next.js 15** | 11 API routes + server libs: `chain.ts` (relayer lock, tx builder), passkey P-256, self-hosted x402 facilitator (`@x402/stellar` exact), `oracle-sources`, `agent-engine` | `web/src/app/api`, `web/src/lib` |
+| **SmartAccount** | Custom Soroban account: passkey authority, single-use nonce, guardrail pointers, `__check_auth` enforces PriceGuard + PolicySigner on every transfer | `contracts/smart-account` |
+| **PolicySigner** | Per-tx cap ($50), rolling 24h limit ($200), merchant allowlist; passkey-gated admin | `contracts/policy-signer` |
+| **PriceGuard** | Two independent sources per FX pair, median, 1h staleness, 2% max deviation; passkey-gated admin | `contracts/price-guard` |
+| **X402Escrow** | Replay-safe settlement receipts per invoice | `contracts/x402-escrow` |
+| **USDC / EURC SAC** | Demo issuer tokens (Stellar Asset Contracts) that settle every lane | `web/src/lib/testnet-deployments.json` |
+| **External rails** | Reflector SEP-40 oracles, FX reference APIs (open.er-api.com, fawazahmed0), SEP-24/31 payout simulator, CCTP-style bridge, stellar.expert + Soroban RPC | `web/src/lib/oracle-sources.ts`, `anchor.ts`, `cctp.ts` |
 
 ### Passkey authority model
 
@@ -80,9 +66,62 @@ Not audited. All keys are disposable Stellar Testnet keys.
 | `PolicySigner.set_policy` / `set_merchant` | admin passkey + relayer co-sign | `ORBITALPAY_POLICY_V1` / `ORBITALPAY_MERCHANT_V1` |
 | `PriceGuard.update_feeds` / `set_config` | admin passkey + relayer co-sign | `ORBITALPAY_FEED_V1` / `ORBITALPAY_ORACLE_CONFIG_V1` |
 
-The relayer (`owner`) key only builds transactions and pays fees. Every privileged mutation above requires a WebAuthn P-256 assertion from a registered passkey (shared verifier crate `contracts/orbital-auth`), bound to a single-use on-chain nonce so signatures cannot be replayed.
+The relayer (`owner`) key only builds transactions and pays fees. Every privileged mutation above requires a WebAuthn P-256 assertion from a registered passkey (shared verifier crate `contracts/orbital-auth`), bound to a single-use on-chain nonce so signatures cannot be replayed. Each passkey is also bound to its registered relying-party hash (`SHA256(rpId)`) and assertions must carry the UP+UV flags and a `webauthn.get` ceremony — see [Honest limitations](#honest-limitations) for the deployment status of that hardening.
 
 Full threat model, replay protection, oracle and x402 security notes: [`docs/SECURITY.md`](docs/SECURITY.md).
+
+---
+
+## Payment data flow
+
+![OrbitalPay payment data flow — guarded lane, blocked paths, and the two x402 lanes](docs/diagrams/dataflow.gif)
+
+*Animated walkthrough: the guarded lane step by step (1 → 10), the two on-chain ways a payment stops (2003 / 1005), then the x402 exact lane and the x402-from-SmartAccount lane. [Open the full-size poster](docs/diagrams/dataflow.png) · source: [`docs/diagrams/dataflow.html`](docs/diagrams/dataflow.html).*
+
+### Guarded lane — agent payment through the passkey treasury
+
+| # | Step | Where | What happens |
+|---|---|---|---|
+| 1 | Agent asks to buy | `/api/agent/execute` | Agent or operator starts a guarded purchase (scenario or custom checkout). |
+| 2 | 402 invoice challenge | `GET /api/x402/invoice` | Server answers HTTP 402 with a `PAYMENT-REQUIRED` offer (x402 v2, exact scheme, `stellar:testnet`). |
+| 3 | `PriceGuard.verify_rate` | PriceGuard | Dual-source median (Reflector + FX reference) must be fresh (≤ 1h) and within 2% deviation. |
+| 4 | `PolicySigner.validate_and_record` | PolicySigner | $50 per-tx cap, $200 rolling 24h limit, merchant allowlist — then records the spend. |
+| 5 | Passkey signs the digest | `orbital-auth` | WebAuthn P-256 assertion over `ORBITALPAY_PAYMENT_V1`, bound to the account nonce; the relayer co-signs and pays fees. |
+| 6 | `SmartAccount.execute_payment` | SmartAccount | Custom account verifies the assertion on-chain and increments the single-use nonce. |
+| 7 | USDC SAC transfer | USDC SAC | The token contract moves 18.50 USDC from the treasury to the allowlisted merchant. |
+| 8 | `X402Escrow.record_settlement` | X402Escrow | Replay-safe settlement receipt for the invoice. |
+| 9 | SEP-24/31 payout | Anchor simulator | Local-currency payout (UGX / KES via MTN MoMo, Airtel, M-Pesa, Tigo Pesa) — simulated, no fiat moves. |
+| 10 | Resource released | `/api/x402/invoice` | Invoice marked paid; the resource is released with the settlement receipt and explorer tx hashes. |
+
+### Blocked paths — how a payment stops on-chain
+
+- **Stale oracle → `PaymentBlocked` 2003 (`ErrStaleOracle`)** — PriceGuard rejects before PolicySigner runs: no transfer, no escrow receipt, no payout, nonce unchanged.
+- **Over cap / not allowlisted → `PaymentBlocked` 1005 (`ExceedsTxCap`)** — PolicySigner rejects: no transfer, no receipt, no payout, nonce unchanged.
+- **Over-cap x402 from the SmartAccount** — `__check_auth` → PolicySigner rejects during simulation: no transaction lands and the invoice stays open.
+
+### x402 v2 lanes — the same invoices, paid by external agents
+
+- **x402 exact (cyan):** external client (`@x402/fetch` + `@x402/stellar`) → 402 + `PAYMENT-REQUIRED` → `PAYMENT-SIGNATURE` → self-hosted facilitator verify + settle → `USDC.transfer(payer → merchant)` → `200 OK` + `PAYMENT-RESPONSE`.
+- **x402 from the passkey SmartAccount (amber):** `ClientStellarSigner` signs the Soroban auth digest with the passkey → facilitator simulates and submits → `SmartAccount.__check_auth` runs PriceGuard + PolicySigner on the transfer → `USDC.transfer` → `200 OK`. Payer is the contract; over-cap transfers are rejected in simulation.
+
+---
+
+## What is real vs simulated
+
+| Layer | Status | Evidence |
+|---|---|---|
+| Passkey SmartAccount, PolicySigner, PriceGuard, X402Escrow | **Real Soroban contracts on Stellar Testnet** | Contract IDs below; 26 Rust unit tests |
+| Guarded payment (happy path), policy block, stale-oracle block | **Real Testnet transactions** | 28/28 `npm run verify:e2e`; hashes below |
+| x402 v2 exact-scheme payment (G-account payer) | **Real Testnet settlement** via self-hosted `@x402/stellar` facilitator | `x402Payment` tx in `deployments/verify-report.json` |
+| x402 payment **straight from the passkey SmartAccount** | **Real Testnet settlement** via `SmartAccount.__check_auth` (custom account) | `x402SmartAccountPayment` tx; over-cap x402 rejected on-chain |
+| Policy / allowlist / oracle admin | **Passkey-signed on-chain** (admin passkey + relayer co-sign) | `PolicySigner.set_policy`, `PriceGuard.update_feeds` |
+| USDC / EURC balances, escrow receipts | **Real Testnet SAC balances** | `SmartAccount.balance`, `X402Escrow.total_settlements` |
+| Oracle feeds | **Real Reflector on-chain reads** (USDC/USD, EURC/USD, KES/USD) + public FX reference APIs (UGX, TZS, EUR) committed on-chain | `oracle.sources` in `/api/stellar/status` |
+| Mobile-money payout (MTN MoMo, Airtel, M-Pesa, Tigo Pesa) | **SEP-24/31 simulator** — sandbox receipts/webhooks, no fiat moves | `web/src/lib/anchor.ts` |
+| CCTP bridge | **CCTP-style bridge**: simulated EVM burn + simulated attestation, **real Stellar deposit** into SmartAccount | `web/src/lib/cctp.ts`, `mintAndDepositUsdc` |
+| USDT0 / XLM display balances | Demo values | UI only |
+
+Not audited. All keys are disposable Stellar Testnet keys.
 
 ---
 
@@ -132,13 +171,13 @@ npm run dev
 # Terminal 2
 npm run verify          # contract tests + passkey tests + 28-check E2E (server must be running)
 npm run verify:e2e      # E2E only → writes deployments/verify-report.json
-npm run test:contracts  # 25 Rust unit tests, no network
+npm run test:contracts  # 26 Rust unit tests, no network
 npm run test:passkey    # 13 WebAuthn / DER / digest tests, no network
 npm run typecheck
 npm run build
 ```
 
-CI (`.github/workflows/ci.yml`): `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, Wasm build, `tsc --noEmit`, passkey tests, production build.
+CI (`.github/workflows/ci.yml`): `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` (26), `stellar contract build` with stellar-cli v30 (Wasm), `tsc --noEmit`, passkey tests, production build.
 
 ---
 
@@ -148,15 +187,15 @@ CI (`.github/workflows/ci.yml`): `cargo fmt --check`, `cargo clippy -D warnings`
 
 | Flow | Result | Transaction |
 |---|---|---|
-| Guarded happy path ($18.50 USDC → MTN MoMo 79,701 UGX @ live median 4,308.18) | `Executed` on-chain, passkey-signed | `ff422d2e15186623955f0b1d5faf1231c09122d2e026cb34745abe1a9a350bad` |
-| X402Escrow receipt | recorded on-chain | `aed48b56ed85b321e250140305cddc501fa159e170b03f678a61c763d0e320f8` |
-| **Real x402 exact payment** (official `@x402/fetch` client → facilitator settlement) | `200 OK`, invoice paid | `f576f1e1958f070922292cf72d990dfbb12b506c5d127a2597a38411807b6b51` |
-| **x402 paid from the passkey SmartAccount** (custom account `__check_auth`, payer = contract `CBFQXT35…`) | `200 OK`, invoice paid | `6741e516d95ce87baf5cad84d0666565e20879553d3c180318e5f175669addc8` |
+| Guarded happy path ($18.50 USDC → MTN MoMo 79,701 UGX @ live median 4,308.18) | `Executed` on-chain, passkey-signed | `4c30272fdccbbe75af144b9120bbfbcbed27ec99b7988f946133b6c23317457a` |
+| X402Escrow receipt | recorded on-chain | `6aa577ade5540e3892cad23ce312b085c38d7776a142018872b085654a92524d` |
+| **Real x402 exact payment** (official `@x402/fetch` client → facilitator settlement) | `200 OK`, invoice paid | `bf26eb454baf3be35dbbdf5b2e910594cae22d4c94098ca02c09f6081fef000c` |
+| **x402 paid from the passkey SmartAccount** (custom account `__check_auth`, payer = contract `CBFQXT35…`) | `200 OK`, invoice paid | `4d3a88584f21fabeff62d826f93dc10208dd97e1cdfc94f26c4f9502352c44bd` |
 | Over-cap x402 transfer from SmartAccount ($120 vs $50 cap) | rejected on-chain during simulation (`__check_auth` → PolicySigner); invoice stays open | — |
-| Policy block ($120 vs $50 cap) | `PaymentBlocked` code **1005** (`ExceedsTxCap`) | `ba2d52100907c478dd7ddd8f9ce6d78c7370a500e463447f5ca8e5dc97ff8f6c` |
-| Stale oracle (EURC/UGX aged) | `PaymentBlocked` code **2003** (`ErrStaleOracle`) | `26c25affd9e613e9118ca863ed2049ee675fe23942bbb9e3c5e36eca7b93b58a` |
+| Policy block ($120 vs $50 cap) | `PaymentBlocked` code **1005** (`ExceedsTxCap`) | `50b5b945725533924851124e611d0686c1b6cba7672935a07a0a0bb38bd47628` |
+| Stale oracle (EURC/UGX aged) | `PaymentBlocked` code **2003** (`ErrStaleOracle`) | `b0d185967daafd33707666db0ffac1e0b4c9bbb8a638ec1a0ed77386812a846f` |
 
-Reconciliation: nonce **7 → 8**, escrow receipts **29 → 32** (guarded + 2 x402 lanes), SmartAccount USDC **4,870.00 → 4,851.25** (−$18.75: $18.50 guarded + $0.25 x402 from the SmartAccount).
+Reconciliation: nonce **8 → 9**, escrow receipts **32 → 35** (guarded + 2 x402 lanes), SmartAccount USDC **4,851.25 → 4,832.50** (−$18.75: $18.50 guarded + $0.25 x402 from the SmartAccount).
 
 ---
 
@@ -273,7 +312,7 @@ const res = await pay('http://localhost:3000/api/x402/invoice?id=<invoice_id>');
 | `npm run deploy:testnet` | Fresh Testnet deploy: builds Wasm, creates/funds keys (owner, deployer, merchant, supplier, x402 payer), deploys contracts + demo USDC/EURC SACs, allowlists merchants, seeds feeds, deposits 5,000 USDC + 1,000 EURC into SmartAccount, funds the x402 payer with 100 USDC, writes manifests + `.env.local`. |
 | `npm run seed` | Fund unfunded accounts via Friendbot, ensure trustlines, refresh stale feeds, clear the stale flag, ensure allowlist, run one live happy-path settlement if none exists (`-- --no-live` skips settlement). |
 | `npm run verify:e2e` | 28-check automated test (x402 v2 challenge, guarded happy path, settlement receipt, real `@x402/fetch` payment, x402 from the passkey SmartAccount via `__check_auth`, over-cap x402 rejection, policy block, stale-oracle block, oracle restore, nonce/escrow/balance reconciliation). |
-| `npm run test:contracts` | 25 Rust unit tests across the four contracts + `orbital-auth`. |
+| `npm run test:contracts` | 26 Rust unit tests across the four contracts + `orbital-auth`. |
 | `npm run test:passkey` | 13 WebAuthn / DER → low-S raw / digest-binding tests. |
 | `npm run verify` | contracts + passkey + E2E. |
 
@@ -284,7 +323,7 @@ const res = await pay('http://localhost:3000/api/x402/invoice?id=<invoice_id>');
 ```text
 OrbitalPay/
 ├── contracts/                 # Rust + Soroban workspace
-│   ├── orbital-auth/          # shared WebAuthn P-256 verifier (passkey assertions, digests)
+│   ├── orbital-auth/          # shared WebAuthn P-256 verifier (passkey assertions, digests, rpIdHash / flags / type)
 │   ├── smart-account/         # passkey authority + custom account (__check_auth): execute_payment, withdraw, admin
 │   ├── policy-signer/         # per-tx cap, daily limit, allowlist (passkey-gated admin)
 │   ├── price-guard/           # dual-source median, staleness, 2% deviation (passkey-gated admin)
@@ -295,12 +334,27 @@ OrbitalPay/
 │       ├── components/        # layout, user, merchant, shared, ui
 │       └── lib/               # chain, passkey, der, x402, x402-facilitator, x402-account-signer, oracle-sources, agent-engine, anchor, cctp, store
 ├── scripts/                   # deploy-testnet.sh, judge-setup.sh, admin-seed.ts, fund-and-seed.ts, verify-e2e.ts, test-passkey.ts
-├── deployments/               # testnet.json (gitignored secrets), verify-report.json, qa/ screenshots
-├── docs/                      # SECURITY.md, MARKET-VALIDATION.md
-├── .github/workflows/ci.yml   # contracts + web CI
+├── docs/
+│   ├── SECURITY.md            # threat model, replay protection, oracle & x402 notes
+│   ├── MARKET-VALIDATION.md   # wedge, market data, pricing, competitor table
+│   └── diagrams/              # animated architecture / data-flow / stats GIFs + HTML sources + render.mjs
+├── deployments/
+│   ├── brand/                 # logo, lockups, cover image, icons (SVG + PNG) + build/render scripts
+│   ├── demo/                  # narrated demo video + stage, shots, narration, timeline, audio sources
+│   ├── qa/                    # screenshots of the live app
+│   ├── verify-report.json     # latest 28/28 E2E run (tx hashes, reconciliation)
+│   └── testnet.json           # gitignored: disposable keys + deployment manifest
+├── .github/workflows/ci.yml   # contracts (fmt, clippy, test, wasm via stellar-cli) + web CI
 ├── LICENSE                    # MIT
 └── README.md
 ```
+
+---
+
+## Brand & diagrams
+
+- **Logo & cover:** `deployments/brand/orbitalpay-icon.svg` (app icon), `orbitalpay-mark.svg` (mark only), `orbitalpay-lockup-{dark,light}[-tagline].svg`, `orbitalpay-cover-1200x630.png`, PNG exports at 1024/512/256/128/64. Rebuild: `python3 deployments/brand/build_logo.py && node deployments/brand/render_logo.mjs`.
+- **Animated diagrams:** the three GIFs above are rendered deterministically from HTML stages (`docs/diagrams/*.html`, each exposes `window.renderAt(t)`) with Playwright + ffmpeg: `node docs/diagrams/render.mjs` (needs Playwright Chromium and ffmpeg; `GIF_FPS`, `GIF_COLORS`, `GIF_BAYER` tune output). Poster PNGs are exported next to each GIF.
 
 ---
 
@@ -313,6 +367,7 @@ The wedge, sourced market data, pricing model, competitor table, interview scrip
 - **Testnet only, not audited.** Disposable keys; do not reuse on mainnet.
 - **Mobile money is a SEP-24/31 simulator**; no fiat moves. Real anchor integration is the next step.
 - **CCTP-style bridge** simulates the EVM burn and Circle attestation; the Stellar deposit is real.
+- **WebAuthn hardening is in the repo, not yet redeployed.** The verifier in `contracts/orbital-auth` now binds each assertion to the passkey's registered `rpIdHash`, requires UP+UV flags and a `webauthn.get` ceremony (tested by `rejects_assertions_with_wrong_rp_id_flags_or_type`). The Testnet contracts listed above are the 2026-12-22 deployment and predate that change — run `npm run deploy:testnet` to redeploy with it.
 - **PolicySigner / PriceGuard admin requires the admin passkey** (same software passkey as the demo agent). The relayer can neither change caps/allowlist/feeds nor move funds alone; a production deployment would use a separate human-held admin passkey and a multisig/rotation policy.
 - **`PolicySigner.validate_and_record` is callable by anyone** (documented griefing: can consume daily allowance, cannot move funds). Production: caller allowlist or counters inside SmartAccount.
 - **FX reference APIs are centralized** (UGX, TZS, EUR); production replaces them with signed on-chain oracle messages (Reflector SEP-40 / RedStone / Pyth).
@@ -323,4 +378,8 @@ The wedge, sourced market data, pricing model, competitor table, interview scrip
 
 ## License
 
-[MIT](LICENSE) © 2026 OrbitalPay contributors.
+**MIT License** — © 2026 OrbitalPay contributors.
+
+OrbitalPay is free and open-source software: you may use, copy, modify, merge, publish, distribute, sublicense and sell copies of it, provided the copyright notice and permission notice are included in all copies. The software is provided "as is", without warranty of any kind. See [`LICENSE`](LICENSE) for the full text.
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-34D399.svg?style=flat-square)](LICENSE)

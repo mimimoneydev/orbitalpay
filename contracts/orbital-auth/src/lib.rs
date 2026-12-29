@@ -7,7 +7,13 @@
 //! authorization) is bound to a 32-byte, domain-separated digest that a
 //! registered passkey signs as a standard WebAuthn assertion:
 //!
-//! * `clientDataJSON.challenge` must contain `base64url(digest)`;
+//! * `authenticatorData[0..32]` (rpIdHash) must equal the relying-party hash
+//!   registered for that passkey (`SHA256(rpId)`), binding the assertion to the
+//!   OrbitalPay origin that enrolled the credential;
+//! * `authenticatorData[32]` flags must have **UP** (0x01) and **UV** (0x04) set,
+//!   i.e. a user-verified assertion;
+//! * `clientDataJSON.type` must be `webauthn.get` and `clientDataJSON.challenge`
+//!   must contain `base64url(digest)`;
 //! * the signature is over `SHA256(authenticatorData || SHA256(clientDataJSON))`;
 //! * the 64-byte low-S raw `r || s` signature is verified with Soroban's native
 //!   `secp256r1_verify` against a 65-byte uncompressed P-256 public key.
@@ -31,12 +37,20 @@ pub struct PasskeySignature {
 pub enum AuthError {
     InvalidSignature,
     InvalidChallenge,
+    /// `authenticatorData.rpIdHash` does not match the passkey's registered RP ID.
+    InvalidRpId,
+    /// The authenticator did not assert user presence and user verification.
+    UserNotVerified,
+    /// `clientDataJSON.type` is not `webauthn.get`.
+    InvalidType,
 }
 
-/// Verifies a WebAuthn assertion over `digest` for `passkey`.
+/// Verifies a WebAuthn assertion over `digest` for `passkey`, bound to the
+/// passkey's registered relying-party hash `rp_id_hash`.
 pub fn verify_webauthn(
     env: &Env,
     passkey: &BytesN<65>,
+    rp_id_hash: &BytesN<32>,
     digest: &BytesN<32>,
     assertion: &PasskeySignature,
 ) -> Result<(), AuthError> {
@@ -45,9 +59,29 @@ pub fn verify_webauthn(
         return Err(AuthError::InvalidSignature);
     }
 
-    // The WebAuthn challenge must equal base64url(digest). This binds the
-    // assertion to this exact intent and nonce. Fixed stack buffers avoid a
-    // guest allocator.
+    // 1. RP ID binding: authenticatorData[0..32] is SHA256(rpId) of the origin
+    //    that created the credential. A passkey enrolled for OrbitalPay can only
+    //    produce assertions with that rpIdHash.
+    let rp_hash: Bytes = assertion.authenticator_data.slice(0..32);
+    let expected_rp: Bytes = Bytes::from_slice(env, &rp_id_hash.to_array());
+    if rp_hash != expected_rp {
+        return Err(AuthError::InvalidRpId);
+    }
+
+    // 2. Flags byte: require UP (0x01) and UV (0x04) — a user-verified assertion.
+    let flags = assertion.authenticator_data.get_unchecked(32);
+    if flags & 0x05 != 0x05 {
+        return Err(AuthError::UserNotVerified);
+    }
+
+    // 3. clientDataJSON must be a WebAuthn *get* assertion.
+    if !contains(&assertion.client_data_json, b"\"type\":\"webauthn.get\"") {
+        return Err(AuthError::InvalidType);
+    }
+
+    // 4. The WebAuthn challenge must equal base64url(digest). This binds the
+    //    assertion to this exact intent and nonce. Fixed stack buffers avoid a
+    //    guest allocator.
     let mut challenge_buf = [0u8; 48];
     let challenge_len = b64url_encode(&digest.to_array(), &mut challenge_buf);
     const PREFIX: &[u8] = b"\"challenge\":\"";
@@ -149,14 +183,37 @@ pub mod testutils {
         BytesN::from_array(env, &bytes)
     }
 
-    /// Builds a real WebAuthn assertion over `digest` (low-S raw r||s).
+    /// The relying-party hash used by the test passkeys: SHA256("localhost").
+    pub fn test_rp_id_hash(env: &Env) -> BytesN<32> {
+        BytesN::from_array(env, &Sha256::digest(b"localhost").into())
+    }
+
+    /// Builds a real WebAuthn assertion over `digest` (low-S raw r||s) for the
+    /// test RP ID hash with UP + UV flags.
     pub fn sign_digest(env: &Env, sk: &SigningKey, digest: &BytesN<32>) -> PasskeySignature {
+        let rp: [u8; 32] = Sha256::digest(b"localhost").into();
+        sign_digest_with(env, sk, &rp, 0x05, "webauthn.get", digest)
+    }
+
+    /// Builds an assertion with explicit rpIdHash, flags and clientData type
+    /// (used to prove that mismatches are rejected).
+    pub fn sign_digest_with(
+        env: &Env,
+        sk: &SigningKey,
+        rp_id_hash: &[u8; 32],
+        flags: u8,
+        client_type: &str,
+        digest: &BytesN<32>,
+    ) -> PasskeySignature {
         let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(digest.to_array());
         let client_data = std::format!(
-            "{{\"type\":\"webauthn.get\",\"challenge\":\"{}\",\"origin\":\"http://localhost:3000\",\"crossOrigin\":false}}",
-            challenge
+            "{{\"type\":\"{}\",\"challenge\":\"{}\",\"origin\":\"http://localhost:3000\",\"crossOrigin\":false}}",
+            client_type, challenge
         );
-        let auth_data = [0x42u8; 37]; // rpIdHash(32) || flags || signCount(4)
+        let mut auth_data = [0u8; 37]; // rpIdHash(32) || flags || signCount(4)
+        auth_data[..32].copy_from_slice(rp_id_hash);
+        auth_data[32] = flags;
+        auth_data[36] = 1;
 
         let mut hasher = Sha256::new();
         hasher.update(client_data.as_bytes());

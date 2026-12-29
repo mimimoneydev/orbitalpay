@@ -33,3 +33,7 @@ npm-debug.log*
 
 # Demo video intermediates (regenerable with deployments/demo/mix_audio.py)
 deployments/demo/mix.wav
+
+# WorkBuddy canvas sidecars / discarded logo drafts
+*.miora
+deployments/brand/concepts/

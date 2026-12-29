@@ -70,6 +70,7 @@ pub struct Policy {
 enum DataKey {
     Owner,
     AdminPasskey,
+    AdminRpIdHash,
     AdminNonce,
     MaxTxAmount,
     DailyLimit,
@@ -115,12 +116,16 @@ impl PolicySigner {
     /// * `owner` — relayer account that co-signs admin transactions and pays fees.
     /// * `admin_passkey` — 65-byte uncompressed P-256 passkey that must sign every
     ///   policy / allowlist change.
+    /// * `admin_rp_id_hash` — SHA-256 of the hostname that enrolled that passkey;
+    ///   every admin assertion must carry this `authenticatorData.rpIdHash`.
     /// * `max_tx_amount` — maximum value of a single payment (token base units).
     /// * `daily_limit` — maximum cumulative value over a rolling 24h window.
+    #[allow(clippy::too_many_arguments)]
     pub fn __constructor(
         env: Env,
         owner: Address,
         admin_passkey: BytesN<65>,
+        admin_rp_id_hash: BytesN<32>,
         max_tx_amount: i128,
         daily_limit: i128,
     ) -> Result<(), PolicyError> {
@@ -132,6 +137,9 @@ impl PolicySigner {
         env.storage()
             .instance()
             .set(&DataKey::AdminPasskey, &admin_passkey);
+        env.storage()
+            .instance()
+            .set(&DataKey::AdminRpIdHash, &admin_rp_id_hash);
         env.storage().instance().set(&DataKey::AdminNonce, &0u64);
         env.storage()
             .instance()
@@ -396,10 +404,15 @@ impl PolicySigner {
         if &stored != passkey {
             return Err(PolicyError::Unauthorized);
         }
-        match verify_webauthn(env, passkey, digest, signature_payload) {
+        let rp_id_hash: BytesN<32> = env
+            .storage()
+            .instance()
+            .get(&DataKey::AdminRpIdHash)
+            .ok_or(PolicyError::NotInitialized)?;
+        match verify_webauthn(env, passkey, &rp_id_hash, digest, signature_payload) {
             Ok(()) => Ok(()),
-            Err(AuthError::InvalidSignature) => Err(PolicyError::InvalidSignature),
             Err(AuthError::InvalidChallenge) => Err(PolicyError::InvalidChallenge),
+            Err(_) => Err(PolicyError::InvalidSignature),
         }
     }
 
@@ -468,9 +481,10 @@ mod test {
         let merchant = Address::generate(env);
         let sk = SigningKey::from_slice(&[7u8; 32]).unwrap();
         let passkey = pubkey_bytes(env, &sk);
+        let rp_id = orbital_auth::testutils::test_rp_id_hash(env);
         let id = env.register(
             PolicySigner,
-            (&owner, &passkey, 50_000_000i128, 200_000_000i128),
+            (&owner, &passkey, &rp_id, 50_000_000i128, 200_000_000i128),
         );
         let client = PolicySignerClient::new(env, &id);
         let h = Harness {

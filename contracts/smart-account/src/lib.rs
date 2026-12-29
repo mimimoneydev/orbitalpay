@@ -215,11 +215,16 @@ impl SmartAccount {
     ///   payment invocation.
     /// * `passkey_pubkey` — 65-byte uncompressed P-256 public key of the first
     ///   WebAuthn passkey.
+    /// * `passkey_rp_id_hash` — SHA-256 of the relying-party ID (hostname) that
+    ///   enrolled that passkey; every assertion from it must carry this
+    ///   `authenticatorData.rpIdHash`.
     /// * `policy_signer`, `price_guard` — linked guardrail contracts.
+    #[allow(clippy::too_many_arguments)]
     pub fn __constructor(
         env: Env,
         owner: Address,
         passkey_pubkey: BytesN<65>,
+        passkey_rp_id_hash: BytesN<32>,
         policy_signer: Address,
         price_guard: Address,
         usdc_token: Address,
@@ -243,7 +248,7 @@ impl SmartAccount {
         env.storage().instance().set(&DataKey::Nonce, &0u64);
         env.storage()
             .persistent()
-            .set(&DataKey::Passkey(passkey_pubkey), &true);
+            .set(&DataKey::Passkey(passkey_pubkey), &passkey_rp_id_hash);
         env.storage().instance().set(&DataKey::PasskeyCount, &1u32);
         Ok(())
     }
@@ -256,13 +261,16 @@ impl SmartAccount {
     /// credential) while keeping existing passkeys active for the agent.
     ///
     /// Requires a WebAuthn assertion from an already-registered passkey over
-    /// `passkey_admin_digest("add", new_passkey)`. The relayer `owner` co-signs
-    /// the transaction but cannot add a key on its own.
+    /// `passkey_admin_digest("add", new_passkey, new_rp_id_hash)`. The relayer
+    /// `owner` co-signs the transaction but cannot add a key on its own.
+    /// `new_rp_id_hash` is SHA-256 of the hostname that enrolled the new
+    /// credential and is stored with it for assertion verification.
     pub fn add_passkey(
         env: Env,
         owner: Address,
         signer: BytesN<65>,
         new_passkey: BytesN<65>,
+        new_rp_id_hash: BytesN<32>,
         signature_payload: PasskeySignature,
     ) -> Result<(), SmartAccountError> {
         Self::require_owner(&env, &owner)?;
@@ -273,6 +281,7 @@ impl SmartAccount {
             &env,
             &Symbol::new(&env, "add"),
             &new_passkey,
+            &new_rp_id_hash,
             Self::nonce(env.clone()),
         );
         Self::verify_webauthn(&env, &signer, &digest, &signature_payload)?;
@@ -280,7 +289,7 @@ impl SmartAccount {
         if env.storage().persistent().has(&key) {
             return Err(SmartAccountError::PasskeyAlreadyRegistered);
         }
-        env.storage().persistent().set(&key, &true);
+        env.storage().persistent().set(&key, &new_rp_id_hash);
         let count = Self::passkey_count(env.clone()) + 1;
         env.storage().instance().set(&DataKey::PasskeyCount, &count);
         Self::bump_nonce(&env);
@@ -309,10 +318,12 @@ impl SmartAccount {
         if !Self::is_passkey(env.clone(), passkey.clone()) {
             return Err(SmartAccountError::PasskeyNotRegistered);
         }
+        let target_rp_id = Self::stored_rp_id(&env, &passkey)?;
         let digest = Self::compute_passkey_admin_digest(
             &env,
             &Symbol::new(&env, "remove"),
             &passkey,
+            &target_rp_id,
             Self::nonce(env.clone()),
         );
         Self::verify_webauthn(&env, &signer, &digest, &signature_payload)?;
@@ -605,10 +616,12 @@ impl SmartAccount {
     }
 
     pub fn is_passkey(env: Env, passkey: BytesN<65>) -> bool {
-        env.storage()
-            .persistent()
-            .get(&DataKey::Passkey(passkey))
-            .unwrap_or(false)
+        env.storage().persistent().has(&DataKey::Passkey(passkey))
+    }
+
+    /// RP ID hash registered for a passkey (SHA-256 of the enrolling hostname).
+    pub fn passkey_rp_id(env: Env, passkey: BytesN<65>) -> Option<BytesN<32>> {
+        env.storage().persistent().get(&DataKey::Passkey(passkey))
     }
 
     pub fn is_invoice_paid(env: Env, invoice_id: BytesN<32>) -> bool {
@@ -650,9 +663,22 @@ impl SmartAccount {
     }
 
     /// Digest a registered passkey must sign to authorize `add_passkey`
-    /// (`action = "add"`) or `remove_passkey` (`action = "remove"`).
-    pub fn passkey_admin_digest(env: Env, action: Symbol, passkey: BytesN<65>) -> BytesN<32> {
-        Self::compute_passkey_admin_digest(&env, &action, &passkey, Self::nonce(env.clone()))
+    /// (`action = "add"`, pass the new passkey and its RP ID hash) or
+    /// `remove_passkey` (`action = "remove"`, pass the passkey being removed and
+    /// its stored RP ID hash).
+    pub fn passkey_admin_digest(
+        env: Env,
+        action: Symbol,
+        passkey: BytesN<65>,
+        rp_id_hash: BytesN<32>,
+    ) -> BytesN<32> {
+        Self::compute_passkey_admin_digest(
+            &env,
+            &action,
+            &passkey,
+            &rp_id_hash,
+            Self::nonce(env.clone()),
+        )
     }
 
     /// Digest a registered passkey must sign to authorize `set_guardians`.
@@ -691,11 +717,12 @@ impl SmartAccount {
     }
 
     /// SHA256("ORBITALPAY_PASSKEY_ADMIN_V1" || XDR(contract) || XDR(action) ||
-    ///        passkey(65) || nonce_be8)
+    ///        passkey(65) || rp_id_hash(32) || nonce_be8)
     fn compute_passkey_admin_digest(
         env: &Env,
         action: &Symbol,
         passkey: &BytesN<65>,
+        rp_id_hash: &BytesN<32>,
         nonce: u64,
     ) -> BytesN<32> {
         let mut payload = Bytes::new(env);
@@ -703,6 +730,7 @@ impl SmartAccount {
         payload.append(&env.current_contract_address().to_xdr(env));
         payload.append(&action.clone().to_xdr(env));
         payload.append(&passkey.clone().into());
+        payload.extend_from_slice(&rp_id_hash.to_array());
         payload.extend_from_slice(&nonce.to_be_bytes());
         env.crypto().sha256(&payload).to_bytes()
     }
@@ -821,16 +849,24 @@ impl SmartAccount {
         }
     }
 
+    fn stored_rp_id(env: &Env, passkey: &BytesN<65>) -> Result<BytesN<32>, SmartAccountError> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::Passkey(passkey.clone()))
+            .ok_or(SmartAccountError::PasskeyNotRegistered)
+    }
+
     fn verify_webauthn(
         env: &Env,
         passkey: &BytesN<65>,
         digest: &BytesN<32>,
         assertion: &PasskeySignature,
     ) -> Result<(), SmartAccountError> {
-        match verify_passkey(env, passkey, digest, assertion) {
+        let rp_id_hash = Self::stored_rp_id(env, passkey)?;
+        match verify_passkey(env, passkey, &rp_id_hash, digest, assertion) {
             Ok(()) => Ok(()),
-            Err(AuthError::InvalidSignature) => Err(SmartAccountError::InvalidSignature),
             Err(AuthError::InvalidChallenge) => Err(SmartAccountError::InvalidChallenge),
+            Err(_) => Err(SmartAccountError::InvalidSignature),
         }
     }
 
@@ -1008,13 +1044,17 @@ mod test {
 
         // PolicySigner and PriceGuard require the admin passkey to sign config
         // changes; the relayer owner/admin only co-signs the transaction.
-        let policy_id = env.register(PolicySigner, (&owner, &passkey, MAX_TX, DAILY));
+        let rp_id = orbital_auth::testutils::test_rp_id_hash(env);
+        let policy_id = env.register(PolicySigner, (&owner, &passkey, &rp_id, MAX_TX, DAILY));
         let policy = PolicySignerClient::new(env, &policy_id);
         let merchant_digest = policy.merchant_digest(&merchant, &true);
         let merchant_sig = sign_digest(env, &signing_key, merchant_digest);
         policy.set_merchant(&owner, &merchant, &true, &passkey, &merchant_sig);
 
-        let oracle_id = env.register(PriceGuard, (&oracle_admin, &passkey, 3_600u64, 150u32));
+        let oracle_id = env.register(
+            PriceGuard,
+            (&oracle_admin, &passkey, &rp_id, 3_600u64, 150u32),
+        );
         let oracle = PriceGuardClient::new(env, &oracle_id);
         let pair = symbol_short!("USD_UGX");
         let feed_digest =
@@ -1056,6 +1096,7 @@ mod test {
             (
                 &owner,
                 &passkey,
+                &rp_id,
                 &policy_id,
                 &oracle_id,
                 &token,
@@ -1105,7 +1146,10 @@ mod test {
             "{{\"type\":\"webauthn.get\",\"challenge\":\"{}\",\"origin\":\"http://localhost:3000\",\"crossOrigin\":false}}",
             challenge
         );
-        let auth_data = [0x42u8; 37]; // rpIdHash(32) || flags || signCount(4)
+        let mut auth_data = [0u8; 37]; // rpIdHash(32) || flags || signCount(4)
+        auth_data[..32].copy_from_slice(&Sha256::digest(b"localhost"));
+        auth_data[32] = 0x05; // UP + UV
+        auth_data[36] = 1;
 
         let mut hasher = Sha256::new();
         hasher.update(client_data.as_bytes());
@@ -1205,7 +1249,72 @@ mod test {
             &pair,
             USD_UGX_RATE,
         );
-        SmartAccount::verify_webauthn(&env, &pk, &digest, &sig).unwrap();
+        env.as_contract(&h.account.address, || {
+            SmartAccount::verify_webauthn(&env, &pk, &digest, &sig).unwrap();
+        });
+    }
+
+    #[test]
+    fn rejects_assertions_with_wrong_rp_id_flags_or_type() {
+        let env = Env::default();
+        let h = setup(&env);
+        let inv = invoice_id(&env, 98);
+        let pair = symbol_short!("USD_UGX");
+        let amount = 5 * USDC;
+        let digest =
+            h.account
+                .payment_digest(&h.merchant, &h.token, &amount, &inv, &pair, &USD_UGX_RATE);
+        let rp: [u8; 32] = Sha256::digest(b"localhost").into();
+        let check = |sig: &PasskeySignature| {
+            env.as_contract(&h.account.address, || {
+                SmartAccount::verify_webauthn(&env, &h.passkey, &digest, sig)
+            })
+        };
+
+        // A different relying party (rpIdHash) is rejected even with a valid signature.
+        let wrong_rp = [7u8; 32];
+        let sig = orbital_auth::testutils::sign_digest_with(
+            &env,
+            &h.signing_key,
+            &wrong_rp,
+            0x05,
+            "webauthn.get",
+            &digest,
+        );
+        assert_eq!(check(&sig), Err(SmartAccountError::InvalidSignature));
+
+        // User presence without user verification (UP only) is rejected.
+        let sig = orbital_auth::testutils::sign_digest_with(
+            &env,
+            &h.signing_key,
+            &rp,
+            0x01,
+            "webauthn.get",
+            &digest,
+        );
+        assert_eq!(check(&sig), Err(SmartAccountError::InvalidSignature));
+
+        // A registration ceremony ("webauthn.create") is not a login assertion.
+        let sig = orbital_auth::testutils::sign_digest_with(
+            &env,
+            &h.signing_key,
+            &rp,
+            0x05,
+            "webauthn.create",
+            &digest,
+        );
+        assert_eq!(check(&sig), Err(SmartAccountError::InvalidSignature));
+
+        // Control: matching rpIdHash, UP+UV flags and webauthn.get passes.
+        let sig = orbital_auth::testutils::sign_digest_with(
+            &env,
+            &h.signing_key,
+            &rp,
+            0x05,
+            "webauthn.get",
+            &digest,
+        );
+        assert!(check(&sig).is_ok());
     }
 
     #[test]
@@ -1391,41 +1500,44 @@ mod test {
         let h = setup(&env);
         let second_key = SigningKey::from_slice(&[11u8; 32]).unwrap();
         let second = pubkey_bytes(&env, &second_key);
+        let rp_id = orbital_auth::testutils::test_rp_id_hash(&env);
+        let second_rp_id = orbital_auth::testutils::test_rp_id_hash(&env);
 
         // Adding a passkey requires a WebAuthn assertion from an existing passkey.
-        let add_digest = h
-            .account
-            .passkey_admin_digest(&symbol_short!("add"), &second);
+        let add_digest =
+            h.account
+                .passkey_admin_digest(&symbol_short!("add"), &second, &second_rp_id);
         let add_sig = sign_assertion(&env, &h, add_digest);
         h.account
-            .add_passkey(&h.owner, &h.passkey, &second, &add_sig);
+            .add_passkey(&h.owner, &h.passkey, &second, &second_rp_id, &add_sig);
         assert_eq!(h.account.passkey_count(), 2);
         assert!(h.account.is_passkey(&second.clone()));
+        assert_eq!(h.account.passkey_rp_id(&second), Some(second_rp_id.clone()));
 
         // Duplicate registration is rejected even with a fresh valid assertion.
-        let dup_digest = h
-            .account
-            .passkey_admin_digest(&symbol_short!("add"), &second);
+        let dup_digest =
+            h.account
+                .passkey_admin_digest(&symbol_short!("add"), &second, &second_rp_id);
         let dup_sig = sign_assertion(&env, &h, dup_digest);
         assert_eq!(
             h.account
-                .try_add_passkey(&h.owner, &h.passkey, &second, &dup_sig),
+                .try_add_passkey(&h.owner, &h.passkey, &second, &second_rp_id, &dup_sig),
             Err(Ok(SmartAccountError::PasskeyAlreadyRegistered))
         );
 
         // Removing a passkey requires a fresh assertion over the "remove" digest.
-        let rem_digest = h
-            .account
-            .passkey_admin_digest(&symbol_short!("remove"), &second);
+        let rem_digest =
+            h.account
+                .passkey_admin_digest(&symbol_short!("remove"), &second, &second_rp_id);
         let rem_sig = sign_assertion(&env, &h, rem_digest);
         h.account
             .remove_passkey(&h.owner, &h.passkey, &second, &rem_sig);
         assert_eq!(h.account.passkey_count(), 1);
 
         // The last passkey can never be removed.
-        let last_digest = h
-            .account
-            .passkey_admin_digest(&symbol_short!("remove"), &h.passkey);
+        let last_digest =
+            h.account
+                .passkey_admin_digest(&symbol_short!("remove"), &h.passkey, &rp_id);
         let last_sig = sign_assertion(&env, &h, last_digest);
         assert_eq!(
             h.account
@@ -1539,8 +1651,9 @@ mod test {
         );
 
         // Guardian updates require a passkey assertion too.
-        let policy_id = env.register(PolicySigner, (&h.owner, &h.passkey, MAX_TX, DAILY));
-        let oracle_id = env.register(PriceGuard, (&h.owner, &h.passkey, 3_600u64, 150u32));
+        let rp_id = orbital_auth::testutils::test_rp_id_hash(&env);
+        let policy_id = env.register(PolicySigner, (&h.owner, &h.passkey, &rp_id, MAX_TX, DAILY));
+        let oracle_id = env.register(PriceGuard, (&h.owner, &h.passkey, &rp_id, 3_600u64, 150u32));
         let forged_digest = h.account.guardians_digest(&policy_id, &oracle_id);
         let forged_sig = sign_assertion(&env, &h, forged_digest);
         // Wrong passkey address (unregistered) cannot update guardians.

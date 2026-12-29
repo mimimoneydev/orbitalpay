@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OrbitalPay — Payment Data Flow</title>
+<style>
+  @font-face { font-family: 'PJS'; font-weight: 200 800; src: url("../../deployments/brand/fonts/plus-jakarta-sans-latin.woff2") format('woff2'); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; }
+  #stage { position: relative; width: 1200px; height: 760px; overflow: hidden; background: #070B18; color: #E8EDF7;
+    font-family: 'PJS', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  #bg { position: absolute; inset: 0;
+    background:
+      radial-gradient(720px 420px at 4% -8%, rgba(99,102,241,.24), transparent 62%),
+      radial-gradient(760px 480px at 104% 110%, rgba(124,58,237,.24), transparent 62%),
+      radial-gradient(560px 360px at 98% -6%, rgba(34,211,238,.10), transparent 60%); }
+  #grid { position: absolute; inset: 0; background-image:
+      linear-gradient(rgba(148,163,184,.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148,163,184,.05) 1px, transparent 1px);
+    background-size: 40px 40px;
+    -webkit-mask-image: radial-gradient(900px 620px at 50% 42%, #000 25%, transparent 100%); }
+
+  header { position: absolute; left: 24px; right: 24px; top: 12px; height: 46px; display: flex; align-items: center; gap: 11px; z-index: 5; }
+  .logo { width: 36px; height: 36px; flex: none; }
+  .t1 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; line-height: 1.1; }
+  .t2 { font-size: 11.5px; color: #8FA0BC; margin-top: 2px; font-weight: 500; }
+  .legend { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 600; color: #94A3B8; white-space: nowrap; }
+  .legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  .zone { position: absolute; left: 12px; width: 1176px; border-radius: 18px; z-index: 1; }
+  #zoneA { top: 66px; height: 280px; background: rgba(99,102,241,.045); border: 1px solid rgba(129,140,248,.16); }
+  #zoneB { top: 358px; height: 254px; background: rgba(34,211,238,.035); border: 1px solid rgba(34,211,238,.14); }
+  .llabel { position: absolute; left: 18px; top: 9px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+    color: #9FB0CC; display: flex; align-items: center; gap: 7px; }
+  .llabel i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+
+  .grid { position: absolute; left: 12px; right: 12px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+
+  .node { position: relative; border-radius: 12px; padding: 8px 9px 7px 9px; background: rgba(15,23,44,.92);
+    border: 1px solid rgba(148,163,184,.16); display: flex; flex-direction: column; justify-content: center; }
+  .badge { position: absolute; left: 8px; top: 8px; width: 19px; height: 19px; border-radius: 999px;
+    display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 800;
+    background: rgba(148,163,184,.14); color: #94A3B8; }
+  .badge svg { width: 11px; height: 11px; }
+  .nt { margin-left: 26px; font-size: 12.5px; font-weight: 800; line-height: 1.18; letter-spacing: -.1px; overflow-wrap: anywhere; }
+  .ns { margin-top: 3px; font-size: 9.5px; color: #8FA0BC; line-height: 1.3; font-weight: 500; overflow-wrap: anywhere; }
+  .node.ic .nt { margin-left: 25px; }
+
+  .a-indigo  { --c: #818CF8; --rgb: 129,140,248; }
+  .a-violet  { --c: #A78BFA; --rgb: 167,139,250; }
+  .a-cyan    { --c: #22D3EE; --rgb: 34,211,238; }
+  .a-amber   { --c: #FBBF24; --rgb: 251,191,36; }
+  .a-emerald { --c: #34D399; --rgb: 52,211,153; }
+  .a-rose    { --c: #FB7185; --rgb: 251,113,133; }
+  .a-slate   { --c: #94A3B8; --rgb: 148,163,184; }
+
+  .exc { border-radius: 12px; padding: 8px 11px; background: rgba(244,63,94,.07); border: 1px dashed rgba(251,113,133,.45);
+    display: flex; align-items: center; gap: 9px; }
+  .exc .eb { width: 22px; height: 22px; flex: none; border-radius: 999px; background: rgba(251,113,133,.18); color: #FB7185;
+    display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; }
+  .exc b { display: block; font-size: 12px; font-weight: 800; line-height: 1.2; color: #FECDD3; }
+  .exc span { display: block; font-size: 9.5px; color: #FDA4AF; margin-top: 2px; line-height: 1.25; font-weight: 500; }
+  .exc.note { background: rgba(148,163,184,.05); border-color: rgba(148,163,184,.3); }
+  .exc.note b { color: #CBD5E1; font-size: 11.5px; }
+  .exc.note span { color: #94A3B8; }
+  .exc.note .eb { background: rgba(148,163,184,.15); color: #CBD5E1; }
+  .exc.note .eb svg { width: 12px; height: 12px; }
+
+  #arrows { position: absolute; inset: 0; width: 1200px; height: 760px; pointer-events: none; z-index: 3; }
+
+  #caption { position: absolute; left: 24px; right: 24px; top: 636px; height: 100px; border-radius: 16px; z-index: 6;
+    background: rgba(12,19,38,.94); border: 1px solid rgba(148,163,184,.18); padding: 14px 18px;
+    display: flex; align-items: center; gap: 16px; overflow: hidden; }
+  #caption::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--cap, #818CF8); }
+  #cstep { flex: none; font-size: 10px; font-weight: 700; letter-spacing: 1.4px; padding: 6px 10px; border-radius: 999px;
+    border: 1px solid var(--cap, #818CF8); color: var(--cap, #818CF8); background: rgba(129,140,248,.08); white-space: nowrap; }
+  #ctitle { font-size: 16px; font-weight: 800; letter-spacing: -.2px; }
+  #csub { font-size: 11.5px; color: #9FB0CC; line-height: 1.5; margin-top: 4px; font-weight: 500; max-width: 700px; }
+  #phases { margin-left: auto; display: grid; grid-template-columns: auto auto; gap: 5px 6px; justify-items: end; flex: none; }
+  .ph { font-size: 9.5px; font-weight: 700; letter-spacing: .6px; padding: 4px 9px; border-radius: 999px;
+    border: 1px solid rgba(148,163,184,.22); color: #64748B; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"></div>
+  <div id="grid"></div>
+
+  <header>
+    <svg class="logo" viewBox="0 0 512 512" aria-hidden="true">
+      <defs>
+        <linearGradient id="lt" x1="64" y1="24" x2="452" y2="492" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#5B4DF6"/><stop offset=".52" stop-color="#6B3DEB"/><stop offset="1" stop-color="#8C4EF6"/>
+        </linearGradient>
+      </defs>
+      <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#lt)"/>
+      <g transform="rotate(-24 256 256)"><ellipse cx="256" cy="256" rx="206" ry="46" fill="none" stroke="#fff" stroke-width="24"/></g>
+      <circle cx="256" cy="256" r="92" fill="#fff"/>
+      <g transform="rotate(-24 256 256)">
+        <path d="M 430 246 A 206 46 0 0 0 82 246" fill="none" stroke="#6B3DEB" stroke-width="46"/>
+        <path d="M 256 210 A 206 46 0 0 0 430 246" fill="none" stroke="#fff" stroke-width="24"/>
+      </g>
+      <circle cx="392.8" cy="164.1" r="24" fill="#34D399"/>
+    </svg>
+    <div>
+      <div class="t1">OrbitalPay · Payment Data Flow</div>
+      <div class="t2">From a 402 invoice to a settled payout — and the two on-chain ways a payment stops</div>
+    </div>
+    <div class="legend">
+      <span><i style="background:#818CF8"></i>guarded lane</span>
+      <span><i style="background:#22D3EE"></i>x402 exact</span>
+      <span><i style="background:#FBBF24"></i>x402 · SmartAccount</span>
+      <span><i style="background:#34D399"></i>payout</span>
+      <span><i style="background:#FB7185"></i>blocked</span>
+    </div>
+  </header>
+
+  <!-- ================= ZONE A : guarded lane ================= -->
+  <div class="zone" id="zoneA">
+    <div class="llabel"><i style="background:#818CF8"></i>GUARDED LANE — AGENT PAYMENT THROUGH THE PASSKEY TREASURY</div>
+
+    <div class="grid" id="rowA1" style="top:28px;height:76px">
+      <div class="node a-indigo" id="n1"><div class="badge">1</div><div class="nt">Agent asks to buy</div><div class="ns">guarded lane · /api/agent/execute</div></div>
+      <div class="node a-indigo" id="n2"><div class="badge">2</div><div class="nt">402 invoice challenge</div><div class="ns">PAYMENT-REQUIRED · x402 v2 exact</div></div>
+      <div class="node a-cyan" id="n3"><div class="badge">3</div><div class="nt">PriceGuard.verify_rate</div><div class="ns">median of 2 sources · 1h · 2% dev</div></div>
+      <div class="node a-violet" id="n4"><div class="badge">4</div><div class="nt">PolicySigner.<wbr>validate_and_record</div><div class="ns">$50 per-tx cap · $200 daily · allowlist</div></div>
+      <div class="node a-indigo" id="n5"><div class="badge">5</div><div class="nt">Passkey signs the digest</div><div class="ns">ORBITALPAY_PAYMENT_V1 · nonce</div></div>
+    </div>
+
+    <div class="grid" id="exc" style="top:118px;height:52px">
+      <div class="exc note" id="bnote" style="grid-column:1 / span 2">
+        <div class="eb" data-icon="lock"></div>
+        <div><b>Blocked on-chain — nothing moves</b><span>no token transfer · nonce unchanged · payout skipped</span></div>
+      </div>
+      <div class="exc" id="b1" style="grid-column:3">
+        <div class="eb">!</div>
+        <div><b>Stale oracle → 2003</b><span>PaymentBlocked · ErrStaleOracle</span></div>
+      </div>
+      <div class="exc" id="b2" style="grid-column:4">
+        <div class="eb">!</div>
+        <div><b>Over cap → 1005</b><span>PaymentBlocked · ExceedsTxCap</span></div>
+      </div>
+    </div>
+
+    <div class="grid" id="rowB1" style="top:188px;height:76px">
+      <div class="node a-emerald" id="n10"><div class="badge">10</div><div class="nt">Resource released</div><div class="ns">invoice paid · receipt + tx hashes</div></div>
+      <div class="node a-emerald" id="n9"><div class="badge">9</div><div class="nt">SEP-24/31 payout</div><div class="ns">UGX / KES mobile money (simulator)</div></div>
+      <div class="node a-emerald" id="n8"><div class="badge">8</div><div class="nt">X402Escrow receipt</div><div class="ns">record_settlement · replay-safe</div></div>
+      <div class="node a-amber" id="n7"><div class="badge">7</div><div class="nt">USDC SAC transfer</div><div class="ns">SmartAccount → merchant · 18.50 USDC</div></div>
+      <div class="node a-indigo" id="n6"><div class="badge">6</div><div class="nt">SmartAccount.<wbr>execute_payment</div><div class="ns">custom account · __check_auth · nonce++</div></div>
+    </div>
+  </div>
+
+  <!-- ================= ZONE B : x402 lanes ================= -->
+  <div class="zone" id="zoneB">
+    <div class="llabel"><i style="background:#22D3EE"></i>x402 v2 LANES — THE SAME INVOICES, PAID BY EXTERNAL AGENTS</div>
+
+    <div class="grid" id="rowC" style="top:32px;height:76px">
+      <div class="node ic a-cyan" id="x1"><div class="badge" data-icon="globe"></div><div class="nt">External x402 client</div><div class="ns">@x402/fetch · Ed25519 G-account</div></div>
+      <div class="node ic a-cyan" id="x2"><div class="badge" data-icon="doc"></div><div class="nt">402 → PAYMENT-SIGNATURE</div><div class="ns">PAYMENT-REQUIRED offer · exact scheme</div></div>
+      <div class="node ic a-cyan" id="x3"><div class="badge" data-icon="server"></div><div class="nt">Facilitator verify + settle</div><div class="ns">self-hosted · @x402/stellar exact</div></div>
+      <div class="node ic a-cyan" id="x4"><div class="badge" data-icon="coin"></div><div class="nt">USDC.transfer payer → merchant</div><div class="ns">fee-sponsored by the facilitator</div></div>
+      <div class="node ic a-cyan" id="x5"><div class="badge" data-icon="check"></div><div class="nt">200 OK + PAYMENT-RESPONSE</div><div class="ns">invoice paid · settlement tx recorded</div></div>
+    </div>
+
+    <div class="grid" id="rowD" style="top:124px;height:76px">
+      <div class="node ic a-amber" id="s1"><div class="badge" data-icon="key"></div><div class="nt">ClientStellarSigner</div><div class="ns">passkey signs the Soroban auth digest</div></div>
+      <div class="node ic a-amber" id="s2"><div class="badge" data-icon="doc"></div><div class="nt">402 → PAYMENT-SIGNATURE</div><div class="ns">same invoice · same x402 v2 offer</div></div>
+      <div class="node ic a-amber" id="s3"><div class="badge" data-icon="server"></div><div class="nt">Facilitator simulate + submit</div><div class="ns">host runs __check_auth during simulation</div></div>
+      <div class="node ic a-amber" id="s4"><div class="badge" data-icon="shield"></div><div class="nt">SmartAccount.<wbr>__check_auth</div><div class="ns">PriceGuard + PolicySigner on the transfer</div></div>
+      <div class="node ic a-amber" id="s5"><div class="badge" data-icon="check"></div><div class="nt">USDC.transfer → 200 OK</div><div class="ns">payer is the contract · nonce-bound</div></div>
+    </div>
+
+    <div class="grid" id="srow" style="top:204px;height:40px">
+      <div class="exc" id="snote" style="grid-column:4 / span 2; padding:5px 10px">
+        <div class="eb">!</div>
+        <div><b>Over cap → rejected in simulation</b><span>no tx lands · invoice stays open · no funds move</span></div>
+      </div>
+    </div>
+  </div>
+
+  <svg id="arrows" viewBox="0 0 1200 760"></svg>
+
+  <div id="caption">
+    <div id="cstep">STEP 1 / 10</div>
+    <div class="ctext"><div id="ctitle"></div><div id="csub"></div></div>
+    <div id="phases">
+      <div class="ph" data-ph="guarded">GUARDED LANE</div>
+      <div class="ph" data-ph="blocks">BLOCKS</div>
+      <div class="ph" data-ph="x">x402 EXACT</div>
+      <div class="ph" data-ph="s">x402 · SMART ACCOUNT</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ICONS = {
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 2.6 14.6 0 17M12 3.5c-2.6 2.4-2.6 14.6 0 17"/>',
+  doc: '<path d="M7 3.5h6.5L17 7v13.5H7z"/><path d="M13.5 3.5V7H17"/><path d="M9.8 12h4.4M9.8 15.5h4.4"/>',
+  server: '<rect x="4" y="4.5" width="16" height="6.5" rx="2"/><rect x="4" y="13" width="16" height="6.5" rx="2"/><circle cx="8" cy="7.75" r=".9" fill="currentColor" stroke="none"/><circle cx="8" cy="16.25" r=".9" fill="currentColor" stroke="none"/>',
+  coin: '<circle cx="12" cy="12" r="8.6"/><path d="M12 7v10M14.6 9.2c-.5-.9-1.5-1.4-2.6-1.4-1.6 0-2.7.9-2.7 2.1 0 1.3 1 1.8 2.7 2.1 1.7.3 2.7.8 2.7 2.1 0 1.2-1.1 2.1-2.7 2.1-1.1 0-2.1-.5-2.6-1.4"/>',
+  check: '<path d="M5 12.6l4.3 4.3L19 7.2"/>',
+  key: '<circle cx="8" cy="15.5" r="3.6"/><path d="M10.7 12.8L19 4.5M16.5 7l2.6 2.6M14.3 9.2l2 2"/>',
+  shield: '<path d="M12 3.2l7.5 2.8v5.6c0 4.6-3.1 7.6-7.5 9-4.4-1.4-7.5-4.4-7.5-9V6z"/><path d="M8.8 12.2l2.3 2.3 4.2-4.4"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"/>'
+};
+document.querySelectorAll('[data-icon]').forEach((el) => {
+  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${ICONS[el.dataset.icon]}</svg>`;
+});
+
+const COLORS = { indigo: [129,140,248], violet: [167,139,250], cyan: [34,211,238], amber: [251,191,36], emerald: [52,211,153], rose: [251,113,133], slate: [148,163,184] };
+const $ = (id) => document.getElementById(id);
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+const ease = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+
+// ---------------- timeline ----------------
+const INTRO = 0.9, STEP = 1.3, BLOCK = 1.45, SUB = 0.62, XLANE = 3.3, SLANE = 3.7, OUTRO = 1.9;
+const stepT = (k) => INTRO + (k - 1) * STEP;            // k = 1..10
+const T_BLK = stepT(10) + STEP;                          // blocks start
+const T_X = T_BLK + 2 * BLOCK;                           // x402 exact starts
+const T_S = T_X + XLANE;                                 // x402 SmartAccount starts
+const T_OUT = T_S + SLANE;                               // outro
+const TOTAL = T_OUT + OUTRO;
+
+const stepCaps = [
+  ['Agent asks to buy', 'The autonomous agent (or an operator) starts a purchase: an $18.50 API / GPU invoice in the guarded lane.'],
+  ['402 invoice challenge', 'GET /api/x402/invoice answers HTTP 402 with PAYMENT-REQUIRED — x402 v2, exact scheme, Stellar Testnet.'],
+  ['PriceGuard.verify_rate', 'Reads the USD/UGX feed committed on-chain (median of Reflector + FX reference) and rejects stale (>1h) or diverging (>2%) quotes.'],
+  ['PolicySigner.validate_and_record', 'Checks the $50 per-tx cap, the $200 rolling 24h limit and the merchant allowlist — then records the spend.'],
+  ['Passkey signs the digest', 'WebAuthn P-256 assertion over ORBITALPAY_PAYMENT_V1, bound to the account nonce. The relayer only co-signs and pays fees.'],
+  ['SmartAccount.execute_payment', 'The custom Soroban account verifies the passkey assertion on-chain and increments its single-use nonce.'],
+  ['USDC SAC transfer', 'The Stellar Asset Contract moves 18.50 USDC from the treasury to the allowlisted merchant.'],
+  ['X402Escrow receipt', 'record_settlement stores a replay-safe receipt for this invoice on-chain.'],
+  ['SEP-24/31 payout', 'The simulator issues the local-currency payout (UGX / KES via MTN MoMo, Airtel, M-Pesa, Tigo Pesa). No fiat moves.'],
+  ['Resource released', 'The invoice is marked paid and the resource is released with the settlement receipt and explorer tx hashes.']
+];
+
+// node activation start times
+const ACT = {};
+for (let k = 1; k <= 10; k++) ACT['n' + k] = { t: stepT(k), d: STEP, c: null };
+ACT.b1 = { t: T_BLK + 0.1, d: BLOCK - 0.1, c: 'rose' };
+ACT.b2 = { t: T_BLK + BLOCK + 0.1, d: BLOCK - 0.1, c: 'rose' };
+ACT.bnote = { t: T_BLK + 0.1, d: 2 * BLOCK - 0.1, c: 'rose' };
+for (let i = 0; i < 5; i++) ACT['x' + (i + 1)] = { t: T_X + i * SUB, d: SUB, c: 'cyan' };
+for (let i = 0; i < 5; i++) ACT['s' + (i + 1)] = { t: T_S + i * SUB, d: SUB, c: 'amber' };
+ACT.snote = { t: T_S + 4 * SUB + 0.15, d: SLANE - 4 * SUB - 0.15, c: 'rose' };
+
+// ---------------- connectors (geometry from DOM) ----------------
+const CONN = [
+  { id: 'e1', from: 'n1', to: 'n2', dir: 'r', c: 'indigo' },
+  { id: 'e2', from: 'n2', to: 'n3', dir: 'r', c: 'cyan' },
+  { id: 'e3', from: 'n3', to: 'n4', dir: 'r', c: 'violet' },
+  { id: 'e4', from: 'n4', to: 'n5', dir: 'r', c: 'indigo' },
+  { id: 'e5', from: 'n5', to: 'n6', dir: 'd', c: 'indigo' },
+  { id: 'e6', from: 'n6', to: 'n7', dir: 'l', c: 'amber' },
+  { id: 'e7', from: 'n7', to: 'n8', dir: 'l', c: 'emerald' },
+  { id: 'e8', from: 'n8', to: 'n9', dir: 'l', c: 'emerald' },
+  { id: 'e9', from: 'n9', to: 'n10', dir: 'l', c: 'emerald' },
+  { id: 'eb1', from: 'n3', to: 'b1', dir: 'd', c: 'rose' },
+  { id: 'eb2', from: 'n4', to: 'b2', dir: 'd', c: 'rose' },
+  { id: 'x12', from: 'x1', to: 'x2', dir: 'r', c: 'cyan' },
+  { id: 'x23', from: 'x2', to: 'x3', dir: 'r', c: 'cyan' },
+  { id: 'x34', from: 'x3', to: 'x4', dir: 'r', c: 'cyan' },
+  { id: 'x45', from: 'x4', to: 'x5', dir: 'r', c: 'cyan' },
+  { id: 's12', from: 's1', to: 's2', dir: 'r', c: 'amber' },
+  { id: 's23', from: 's2', to: 's3', dir: 'r', c: 'amber' },
+  { id: 's34', from: 's3', to: 's4', dir: 'r', c: 'amber' },
+  { id: 's45', from: 's4', to: 's5', dir: 'r', c: 'amber' }
+];
+
+const stage = $('stage');
+const svg = $('arrows');
+const NS = 'http://www.w3.org/2000/svg';
+const R = (id) => {
+  const r = $(id).getBoundingClientRect(), s = stage.getBoundingClientRect();
+  return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height, cx: r.left - s.left + r.width / 2, cy: r.top - s.top + r.height / 2, r: r.right - s.left, b: r.bottom - s.top };
+};
+
+const geo = {};
+for (const c of CONN) {
+  const a = R(c.from), b = R(c.to);
+  let x1, y1, x2, y2;
+  if (c.dir === 'r') { x1 = a.r; y1 = a.cy; x2 = b.x - 1; y2 = b.cy; }
+  else if (c.dir === 'l') { x1 = a.x; y1 = a.cy; x2 = b.r + 1; y2 = b.cy; }
+  else { x1 = a.cx; y1 = a.b; x2 = b.cx; y2 = b.y - 1; }
+  geo[c.id] = { x1, y1, x2, y2 };
+}
+
+const connEls = {};
+for (const c of CONN) {
+  const g = geo[c.id];
+  const rgb = `rgb(${COLORS[c.c]})`;
+  const gEl = document.createElementNS(NS, 'g');
+  const line = document.createElementNS(NS, 'line');
+  line.setAttribute('x1', g.x1); line.setAttribute('y1', g.y1);
+  // stop the line a few px before the tip so the head is clean
+  const dx = g.x2 - g.x1, dy = g.y2 - g.y1, len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len;
+  line.setAttribute('x2', g.x2 - ux * 5); line.setAttribute('y2', g.y2 - uy * 5);
+  line.setAttribute('stroke', rgb); line.setAttribute('stroke-width', '1.8'); line.setAttribute('stroke-linecap', 'round');
+  // arrowhead
+  const px = -uy, py = ux;
+  const bx = g.x2 - ux * 7, by = g.y2 - uy * 7;
+  const head = document.createElementNS(NS, 'path');
+  head.setAttribute('d', `M ${g.x2} ${g.y2} L ${bx + px * 4.4} ${by + py * 4.4} L ${bx - px * 4.4} ${by - py * 4.4} Z`);
+  head.setAttribute('fill', rgb);
+  gEl.appendChild(line); gEl.appendChild(head);
+  svg.appendChild(gEl);
+  connEls[c.id] = { line, head };
+}
+const pulseEls = {};
+for (const c of CONN) {
+  const glow = document.createElementNS(NS, 'circle'); glow.setAttribute('r', '11'); glow.setAttribute('fill', `rgb(${COLORS[c.c]})`); glow.setAttribute('opacity', '0');
+  const dot = document.createElementNS(NS, 'circle'); dot.setAttribute('r', '4.4'); dot.setAttribute('fill', '#fff'); dot.setAttribute('opacity', '0');
+  svg.appendChild(glow); svg.appendChild(dot);
+  pulseEls[c.id] = { glow, dot };
+}
+
+// ---------------- caption list ----------------
+const CAPS = [];
+CAPS.push({ t0: 0, t1: INTRO, cap: 'indigo', step: 'OVERVIEW', phase: null, title: 'Payment data flow', sub: 'One invoice, three settlement lanes — and the on-chain checks that stop a bad payment before any token moves.' });
+for (let k = 1; k <= 10; k++) {
+  CAPS.push({ t0: stepT(k), t1: stepT(k) + STEP, cap: k === 3 ? 'cyan' : k === 4 ? 'violet' : 'indigo', step: `STEP ${k} / 10`, phase: 'guarded', title: stepCaps[k - 1][0], sub: stepCaps[k - 1][1] });
+}
+CAPS.push({ t0: T_BLK, t1: T_BLK + BLOCK, cap: 'rose', step: 'BLOCKED', phase: 'blocks', title: 'Stopped on-chain — stale oracle (2003)', sub: 'PriceGuard returns ErrStaleOracle before PolicySigner runs: the payment never executes, the nonce stays put and no payout is issued.' });
+CAPS.push({ t0: T_BLK + BLOCK, t1: T_X, cap: 'rose', step: 'BLOCKED', phase: 'blocks', title: 'Stopped on-chain — over cap (1005)', sub: 'PolicySigner returns ExceedsTxCap: no USDC transfer, no escrow receipt, no payout — the nonce does not advance.' });
+CAPS.push({ t0: T_X, t1: T_S, cap: 'cyan', step: 'X402 EXACT', phase: 'x', title: 'x402 exact lane — external client', sub: 'Any external agent pays the same invoice with the official @x402/fetch + @x402/stellar client: 402 → PAYMENT-SIGNATURE → facilitator verify + settle → USDC.transfer → 200 OK + PAYMENT-RESPONSE.' });
+CAPS.push({ t0: T_S, t1: T_OUT, cap: 'amber', step: 'X402 · SMART ACCOUNT', phase: 's', title: 'x402 from the passkey SmartAccount', sub: 'A ClientStellarSigner signs the Soroban auth digest; __check_auth runs PriceGuard + PolicySigner on the transfer before USDC moves. Over-cap transfers are rejected in simulation and the invoice stays open.' });
+CAPS.push({ t0: T_OUT, t1: TOTAL, cap: 'emerald', step: 'END TO END', phase: null, title: 'One treasury, three settlement lanes', sub: 'Guarded agent lane · x402 exact (G-account) · x402 from SmartAccount — all settled in USDC on Stellar Testnet, every transfer checked on-chain.' });
+
+const PH_COLORS = { guarded: COLORS.indigo, blocks: COLORS.rose, x: COLORS.cyan, s: COLORS.amber };
+const phEls = [...document.querySelectorAll('.ph')];
+
+// node element metadata
+const nodeIds = ['n1','n2','n3','n4','n5','n6','n7','n8','n9','n10','b1','b2','bnote','x1','x2','x3','x4','x5','s1','s2','s3','s4','s5','snote'];
+const nodeMeta = {};
+for (const id of nodeIds) {
+  const el = $(id);
+  const isExc = el.classList.contains('exc');
+  let rgb;
+  if (isExc) {
+    rgb = id === 'bnote' ? '251,113,133' : id === 'snote' ? '251,113,133' : '251,113,133';
+  } else {
+    rgb = getComputedStyle(el).getPropertyValue('--rgb').trim();
+  }
+  const badge = el.querySelector('.badge, .eb');
+  nodeMeta[id] = { el, rgb, isExc, badge, baseBg: isExc ? 'rgba(244,63,94,.07)' : 'rgba(15,23,44,.92)' };
+}
+
+window.renderAt = (t) => {
+  t = ((t % TOTAL) + TOTAL) % TOTAL;
+  const cap = CAPS.find((c) => t >= c.t0 && t < c.t1) || CAPS[CAPS.length - 1];
+  const outroW = smooth((t - T_OUT) / 0.45) * smooth((TOTAL - t) / 0.3);
+
+  // ---- nodes ----
+  for (const id of nodeIds) {
+    const m = nodeMeta[id];
+    const a0 = ACT[id];
+    const start = a0.t, end = a0.t + a0.d;
+    // active: 0..1 during window; done: 0..1 after window
+    let act = 0, done = 0;
+    if (t >= start && t < end) {
+      act = Math.min(smooth((t - start) / 0.16), smooth((end - t) / 0.16));
+    } else if (t >= end) {
+      done = 1;
+    }
+    if (outroW > 0) { done = Math.max(done, 1); act = Math.max(act, 0.72 * outroW); }
+    const rgb = m.rgb;
+    const vis = Math.max(act, done);
+    m.el.style.opacity = (0.5 + 0.5 * vis).toFixed(3);
+    if (m.isExc) {
+      const isNote = id === 'bnote' || id === 'snote';
+      m.el.style.borderColor = `rgba(${rgb},${(isNote ? 0.28 + 0.35 * act : 0.4 + 0.55 * act).toFixed(3)})`;
+      m.el.style.background = act > 0.02
+        ? `linear-gradient(180deg, rgba(${rgb},${(0.22 * act).toFixed(3)}), rgba(20,14,28,.9))`
+        : (isNote ? 'rgba(148,163,184,.05)' : 'rgba(244,63,94,.06)');
+      m.el.style.boxShadow = act > 0.02
+        ? `0 0 0 1px rgba(${rgb},${(0.4 * act).toFixed(3)}), 0 0 ${Math.round(22 * act)}px -5px rgba(${rgb},${(0.55 * act).toFixed(3)})`
+        : 'none';
+      if (m.badge) {
+        m.badge.style.background = act > 0.02 ? `rgba(${rgb},${(0.18 + 0.72 * act).toFixed(3)})` : (isNote ? 'rgba(148,163,184,.15)' : 'rgba(251,113,133,.18)');
+        m.badge.style.color = act > 0.55 ? '#1B0A12' : (isNote ? '#CBD5E1' : '#FB7185');
+      }
+      continue;
+    }
+    m.el.style.borderColor = `rgba(${rgb},${(0.16 + 0.22 * done + 0.5 * act).toFixed(3)})`;
+    m.el.style.boxShadow = act > 0.02
+      ? `0 0 0 1px rgba(${rgb},${(0.42 * act).toFixed(3)}), 0 0 ${Math.round(24 * act)}px -4px rgba(${rgb},${(0.55 * act).toFixed(3)})`
+      : 'none';
+    m.el.style.background = act > 0.02 || done > 0.5
+      ? `linear-gradient(180deg, rgba(${rgb},${(0.05 * done + 0.13 * act).toFixed(3)}), rgba(15,23,44,.94))`
+      : 'rgba(15,23,44,.92)';
+    if (m.badge) {
+      m.badge.style.background = `rgba(${rgb},${(0.14 + 0.12 * done + 0.72 * act).toFixed(3)})`;
+      m.badge.style.color = act > 0.5 ? '#070B18' : (done > 0.5 ? `rgb(${rgb})` : '#94A3B8');
+    }
+  }
+
+  // ---- connectors ----
+  for (const c of CONN) {
+    const tgt = c.to;
+    const a0 = ACT[tgt];
+    const start = a0.t, end = a0.t + a0.d;
+    let act = 0, done = 0;
+    if (t >= start && t < end) act = Math.min(smooth((t - start) / 0.14), smooth((end - t) / 0.14));
+    else if (t >= end) done = 1;
+    if (outroW > 0) { done = Math.max(done, 1); act = Math.max(act, 0.7 * outroW); }
+    const { line, head } = connEls[c.id];
+    const op = 0.26 + 0.24 * done + 0.5 * act;
+    line.setAttribute('opacity', op.toFixed(3));
+    head.setAttribute('opacity', op.toFixed(3));
+    line.setAttribute('stroke-width', (1.6 + 0.8 * act).toFixed(2));
+    line.setAttribute('stroke-dasharray', act > 0.12 ? '6 5' : '2 5');
+    line.setAttribute('stroke-dashoffset', (-(t * 34) % 11).toFixed(2));
+  }
+
+  // ---- pulses ----
+  for (const c of CONN) {
+    const p = pulseEls[c.id];
+    p.dot.setAttribute('opacity', '0'); p.glow.setAttribute('opacity', '0');
+  }
+  for (const c of CONN) {
+    const tgt = c.to;
+    const a0 = ACT[tgt];
+    const start = a0.t, pdur = Math.min(0.55, a0.d);
+    if (t >= start - 0.02 && t <= start + pdur + 0.05) {
+      const u = ease(clamp((t - start) / pdur));
+      const fade = Math.min(smooth((t - start + 0.02) / 0.08), smooth((start + pdur + 0.05 - t) / 0.12));
+      const g = geo[c.id];
+      const x = g.x1 + (g.x2 - g.x1) * u, y = g.y1 + (g.y2 - g.y1) * u;
+      const p = pulseEls[c.id];
+      p.dot.setAttribute('cx', x); p.dot.setAttribute('cy', y);
+      p.glow.setAttribute('cx', x); p.glow.setAttribute('cy', y);
+      p.dot.setAttribute('opacity', (fade * 0.98).toFixed(3));
+      p.glow.setAttribute('opacity', (fade * 0.3).toFixed(3));
+    }
+  }
+
+  // ---- caption ----
+  const capOp = Math.min(smooth((t - cap.t0) / 0.2), smooth((cap.t1 - t) / 0.18));
+  const capEl = $('caption');
+  capEl.style.setProperty('--cap', `rgb(${COLORS[cap.cap]})`);
+  capEl.style.opacity = (0.4 + 0.6 * capOp).toFixed(3);
+  $('ctitle').textContent = cap.title;
+  $('csub').textContent = cap.sub;
+  $('cstep').textContent = cap.step;
+  for (const ph of phEls) {
+    const on = cap.phase && ph.dataset.ph === cap.phase;
+    const rgb = COLORS[ph.dataset.ph];
+    if (on) {
+      ph.style.borderColor = `rgba(${rgb},.85)`; ph.style.color = `rgb(${rgb})`; ph.style.background = `rgba(${rgb},.12)`;
+    } else {
+      ph.style.borderColor = 'rgba(148,163,184,.2)'; ph.style.color = '#64748B'; ph.style.background = 'transparent';
+    }
+  }
+};
+
+window.__TOTAL__ = TOTAL;
+window.__ready = document.fonts.ready.then(() => { window.renderAt(0); return true; });
+</script>
+</body>
+</html>

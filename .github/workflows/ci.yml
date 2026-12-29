@@ -24,7 +24,15 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
-      - run: cargo build --workspace --release --target wasm32v1-none
+      # soroban-sdk v30 requires stellar-cli to build contracts (it shakes the contract spec).
+      - name: Install stellar-cli v30
+        run: |
+          curl -fsSL -o /tmp/stellar-cli.tar.gz \
+            https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
+          tar -xzf /tmp/stellar-cli.tar.gz -C /tmp
+          sudo install -m 0755 /tmp/stellar /usr/local/bin/stellar
+          stellar --version
+      - run: stellar contract build
 
   web:
     name: Web (typecheck · passkey tests · build)
